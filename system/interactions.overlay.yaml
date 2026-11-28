@@ -1,0 +1,227 @@
+# Interactions of customer-ordering (STANDARD.md Part B): every call this
+# context MAKES (technology + operation + business) and every event it consumes.
+#
+# Outbound: four synchronous REST calls to delivery-promise, all made by
+# PlaceOrder at checkout (CLAUDE.md: quote, make, confirm and the compensating
+# cancel; ADR 0003 relationships table). No other rest/mcp/a2a call: the MCP
+# server and the A2A agent are read-only (get_order, get_order_tracking,
+# get_ship_to / skills get_order, get_order_tracking) and call no sibling.
+# Published: CustomerOrderPlaced, CustomerOrderCancelled and ShopperNoticeDecided
+# on retailnetwork.customer-ordering.events, through the transactional outbox.
+# Nothing is published on an analytics-only channel (asyncapi description).
+apiVersion: warehouse/interactions/v1
+application: ../application.yaml
+
+interactions:
+
+  # --- PlaceOrder: the four synchronous calls to delivery-promise
+  - id: place-order-call-make-promise
+    technology: rest
+    operation:
+      asset: delivery-promise/openapi
+      id: makePromise
+      effect: write
+      rest: { method: POST, path: /promises }
+    business:
+      capability: ordering.checkout
+      process: order-placement
+      useCase: PlaceOrder
+      triggers:
+        - { kind: api, via: rest, ref: placeOrder, actor: "human:shopper" }
+      purpose: Obtain a provisional promise for every shipment group of the cart at checkout.
+      criticality: blocking
+      onFailure: the checkout fails and no order is placed, the shopper has to retry or re-quote
+
+  - id: place-order-call-confirm-promise
+    technology: rest
+    operation:
+      asset: delivery-promise/openapi
+      id: confirmPromise
+      effect: write
+      rest: { method: POST, path: "/promises/{promiseId}/confirmations" }
+    business:
+      capability: ordering.checkout
+      process: order-placement
+      useCase: PlaceOrder
+      triggers:
+        - { kind: api, via: rest, ref: placeOrder, actor: "human:shopper" }
+      purpose: Confirm the promise of every shipment group for the order before the order is placed.
+      criticality: blocking
+      onFailure: a refused confirm means a re-quote and no order, and the promises already confirmed by that checkout are cancelled
+
+  - id: place-order-call-quote-delivery-offers
+    technology: rest
+    operation:
+      asset: delivery-promise/openapi
+      id: quoteDeliveryOffers
+      effect: write
+      rest: { method: POST, path: /delivery-quotes }
+    business:
+      capability: ordering.checkout
+      process: order-placement
+      useCase: PlaceOrder
+      triggers:
+        - { kind: api, via: rest, ref: placeOrder, actor: "human:shopper" }
+      purpose: Re-quote the delivery offers of the groups for the destination when a promise could not be made or confirmed.
+      criticality: blocking
+      onFailure: the checkout fails without the fresh offers and no order is placed
+
+  - id: place-order-call-cancel-promise
+    technology: rest
+    operation:
+      asset: delivery-promise/openapi
+      id: cancelPromise
+      effect: write
+      rest: { method: POST, path: "/promises/{promiseId}/cancellations" }
+    business:
+      capability: ordering.checkout
+      process: checkout-compensation
+      useCase: PlaceOrder
+      triggers:
+        - { kind: api, via: rest, ref: placeOrder, actor: "human:shopper" }
+        - { kind: schedule, ref: CompensationRetry, actor: system }
+      purpose: Release the hold of a promise already confirmed by a checkout that failed (compensation, A14); a cancel that fails is queued and retried by the compensation worker.
+      criticality: degradable
+      onFailure: the cancel is queued durably and retried until the hold is released
+
+  # --- PlaceOrder: events
+  - id: place-order-publish-customer-order-placed
+    technology: event.publish
+    operation:
+      asset: customer-ordering/asyncapi
+      id: publishCustomerOrderingEvents
+      effect: write
+      event: { channel: retailnetwork.customer-ordering.events, type: com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderPlaced }
+    business:
+      capability: ordering.checkout
+      process: order-placement
+      useCase: PlaceOrder
+      triggers:
+        - { kind: api, via: rest, ref: placeOrder, actor: "human:shopper" }
+      purpose: Announce that a customer order was placed, with every shipment group promised and confirmed, so order-sourcing and delivery-promise can act on it.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- CancelOrder
+  - id: cancel-order-publish-customer-order-cancelled
+    technology: event.publish
+    operation:
+      asset: customer-ordering/asyncapi
+      id: publishCustomerOrderingEvents
+      effect: write
+      event: { channel: retailnetwork.customer-ordering.events, type: com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderCancelled }
+    business:
+      capability: ordering.cancellation
+      process: order-cancellation
+      useCase: CancelOrder
+      triggers:
+        - { kind: api, via: rest, ref: cancelOrder, actor: "human:shopper" }
+      purpose: Request the cancellation of the unlocked shipment groups of an order; order-sourcing decides and answers.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- Consumer (policy CancelOnUnfulfillable and the notice policy)
+  - id: consumer-publish-customer-order-cancelled
+    technology: event.publish
+    operation:
+      asset: customer-ordering/asyncapi
+      id: publishCustomerOrderingEvents
+      effect: write
+      event: { channel: retailnetwork.customer-ordering.events, type: com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderCancelled }
+    business:
+      capability: ordering.cancellation
+      process: cancel-on-unfulfillable
+      useCase: Consumer
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.delivery-promise.promise.PromiseUnkeepable, actor: system }
+      purpose: Request the cancellation of a group whose promise became unkeepable (policy CancelOnUnfulfillable, A5).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: consumer-publish-shopper-notice-decided
+    technology: event.publish
+    operation:
+      asset: customer-ordering/asyncapi
+      id: publishCustomerOrderingEvents
+      effect: write
+      event: { channel: retailnetwork.customer-ordering.events, type: com.retailnetwork.commerce.customer-ordering.order.ShopperNoticeDecided }
+    business:
+      capability: ordering.shopper-notice
+      process: shopper-notification
+      useCase: Consumer
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.delivery-promise.promise.PromiseRevised, actor: system }
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentShipped, actor: system }
+        - { kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageDelivered, actor: system }
+        - { kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageLost, actor: system }
+        - { kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReturned, actor: system }
+        - { kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageEtaWindowAssigned, actor: system }
+        - { kind: event, ref: com.retailnetwork.logistics.shipping-and-tracking.journey.PackageDeliveryPointFlagged, actor: system }
+      purpose: Record, per family occurrence, the notice the notification policy decided for the shopper and who notifies (ADR 0017); the notice itself is delivered outside the network.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+subscriptions:
+
+  - id: consume-delivery-promise-receive-delivery-promise-events
+    operation:
+      asset: delivery-promise/asyncapi
+      id: publishDeliveryPromiseEvents
+      consumerOperation: receiveDeliveryPromiseEvents
+      event:
+        channel: retailnetwork.delivery-promise.events
+        types:
+          - com.retailnetwork.commerce.delivery-promise.promise.PromiseAtRisk
+          - com.retailnetwork.commerce.delivery-promise.promise.PromiseRevised
+          - com.retailnetwork.commerce.delivery-promise.promise.PromiseKept
+          - com.retailnetwork.commerce.delivery-promise.promise.PromiseBroken
+          - com.retailnetwork.commerce.delivery-promise.promise.PromiseUnkeepable
+    business:
+      capability: ordering.tracking
+      process: promise-follow-up
+      useCases: [Consumer]
+      purpose: Keep the order's group promises and the OrderTrackingView current (at-risk reason, revised window, kept or broken verdict) and cancel a group whose promise became unkeepable.
+
+  - id: consume-order-sourcing-receive-order-sourcing-events
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      consumerOperation: receiveOrderSourcingEvents
+      event:
+        channel: retailnetwork.order-sourcing.events
+        types:
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentShipped
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentUnsourceable
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled
+          - com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelRefused
+    business:
+      capability: ordering.fulfilment-status
+      process: fulfilment-follow-up
+      useCases: [Consumer]
+      purpose: Move the order's groups forward as order-sourcing locks, ships, fails to source, cancels or refuses to cancel them, and keep the OrderTrackingView current.
+
+  - id: consume-shipping-and-tracking-receive-shipping-and-tracking-events
+    operation:
+      asset: shipping-and-tracking/asyncapi
+      id: publishShippingAndTrackingEvents
+      consumerOperation: receiveShippingAndTrackingEvents
+      event:
+        channel: retailnetwork.shipping-and-tracking.events
+        types:
+          - com.retailnetwork.logistics.shipping-and-tracking.label.LabelIssued
+          - com.retailnetwork.logistics.shipping-and-tracking.label.LabelVoided
+          - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageScanned
+          - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageDelivered
+          - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageExceptionRaised
+          - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageLost
+          - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReturned
+          - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageEtaWindowAssigned
+          - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageDeliveryPointFlagged
+          - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageReadyForCollection
+          - com.retailnetwork.logistics.shipping-and-tracking.journey.PackageCollected
+    business:
+      capability: ordering.tracking
+      process: package-journey-follow-up
+      useCases: [Consumer]
+      purpose: Keep the packages of the OrderTrackingView current (label, scans, ETA window, delivery-point flag, pickup) and close groups as delivered, lost or returned.

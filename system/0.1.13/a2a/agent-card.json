@@ -1,0 +1,65 @@
+{
+  "supportedInterfaces": [
+    {
+      "url": "http://customer-ordering-a2a.warehouse-systems.svc.cluster.local:8093/",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "description": "Customer Ordering agent of the retail network: the read-only source of truth for placed customer orders. It answers where an order stands (its status, cart lines and the promise of every shipment group) and how it is travelling (per shipment group the promise window, verdict, at-risk signals and packages). It never places, cancels or changes an order, it does not register shoppers, and it does not expose the ship-to address.",
+  "name": "customer-ordering",
+  "provider": {
+    "organization": "IQVO",
+    "url": "https://github.com/IQVO/customer-ordering"
+  },
+  "skills": [
+    {
+      "description": "Find out where one customer order stands, by its orderId: its status (PLACED, IN_FULFILLMENT, PARTIALLY_SHIPPED, SHIPPED, PARTIALLY_DELIVERED, DELIVERED, LOST, RETURNED or CANCELLED), the shopper, the destination postal prefix, when it was placed, the cart lines and every shipment group with its promise (promiseId, tier, shipBy, deliverByEarliest, deliverByLatest), its status and revision and any cancellation request or refusal. The ship-to address is not part of it. Answers a 404 problem when no order has that id. Persists nothing.",
+      "examples": [
+        "{\"skill\":\"get_order\",\"arguments\":{\"orderId\":\"ord-3f9c1a2b\"}}"
+      ],
+      "id": "get_order",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Look up a placed order",
+      "tags": [
+        "order",
+        "customer-ordering",
+        "read",
+        "authority:L1"
+      ]
+    },
+    {
+      "description": "Find out how one order is travelling, by its orderId: for every shipment group its promise window, status, lock and ship times, the at-risk and unsourceable signals, the promise verdict (and how many minutes late it ran) and its packages with carrier, state, last scan and exception; a lost or returned group also carries the outcome. Answers a 404 problem when no order has that id. Persists nothing.",
+      "examples": [
+        "{\"skill\":\"get_order_tracking\",\"arguments\":{\"orderId\":\"ord-3f9c1a2b\"}}"
+      ],
+      "id": "get_order_tracking",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Follow an order's delivery",
+      "tags": [
+        "order",
+        "tracking",
+        "customer-ordering",
+        "read",
+        "authority:L1"
+      ]
+    }
+  ],
+  "version": "1426ff6-arm64"
+}

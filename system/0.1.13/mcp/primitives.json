@@ -1,0 +1,440 @@
+{
+  "apiVersion": "warehouse/mcp-primitives/v1",
+  "server": "com.retailnetwork.commerce/customer-ordering",
+  "tools": [
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read a placed customer order by id: its status (PLACED, IN_FULFILLMENT, PARTIALLY_SHIPPED, SHIPPED, PARTIALLY_DELIVERED, DELIVERED, LOST, RETURNED or CANCELLED), the shopper, the destination postal prefix and when it was placed, the cart lines (lineNo, catalogItemId, quantity) and every shipment group with its promise (promiseId, tier, shipBy, deliverByEarliest, deliverByLatest), the line numbers it ships, its status and revision, and the cancellation request or refusal facts when there were any. The ship-to address is NOT part of it (use get_ship_to). Read-only; an unknown or malformed order id fails with not-found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "the order id, e.g. ord-3f9c1a2b"
+          }
+        },
+        "required": [
+          "orderId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_order",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "shopperId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "destinationPostalPrefix": {
+            "type": "string"
+          },
+          "placedAt": {
+            "type": "string"
+          },
+          "cancelledAt": {
+            "type": "string"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "lineNo": {
+                  "type": "integer"
+                },
+                "catalogItemId": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "lineNo",
+                "catalogItemId",
+                "quantity"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "groupNo": {
+                  "type": "integer"
+                },
+                "promiseId": {
+                  "type": "string"
+                },
+                "tier": {
+                  "type": "string"
+                },
+                "shipBy": {
+                  "type": "string"
+                },
+                "deliverByEarliest": {
+                  "type": "string"
+                },
+                "deliverByLatest": {
+                  "type": "string"
+                },
+                "lineNos": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                "status": {
+                  "type": "string"
+                },
+                "revisionNo": {
+                  "type": "integer"
+                },
+                "cancelReason": {
+                  "type": "string"
+                },
+                "cancelRequestedAt": {
+                  "type": "string"
+                },
+                "cancelRefusedReason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "groupNo",
+                "promiseId",
+                "tier",
+                "shipBy",
+                "deliverByEarliest",
+                "deliverByLatest",
+                "lineNos",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "shopperId",
+          "status",
+          "destinationPostalPrefix",
+          "placedAt",
+          "lines",
+          "groups"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read how one order is travelling: for every shipment group its promise window (deliverByEarliest, deliverByLatest), its status (PROMISED, LOCKED, SHIPPED, DELIVERED, LOST, RETURNED, CANCELLATION_REQUESTED or CANCELLED), when it locked and shipped, the at-risk and unsourceable signals, the promise verdict (and how many minutes late it ran), and its packages with carrier, state, last scan node and time, delivery time and exception reason; a lost or returned group also carries lostAt/returnedAt and the outcome package. Read-only; an unknown or malformed order id fails with not-found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "the order id, e.g. ord-3f9c1a2b"
+          }
+        },
+        "required": [
+          "orderId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_order_tracking",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "groups": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "groupNo": {
+                  "type": "integer"
+                },
+                "promiseId": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "deliverByEarliest": {
+                  "type": "string"
+                },
+                "deliverByLatest": {
+                  "type": "string"
+                },
+                "atRiskReason": {
+                  "type": "string"
+                },
+                "unsourceableReason": {
+                  "type": "string"
+                },
+                "promiseVerdict": {
+                  "type": "string"
+                },
+                "lateByMinutes": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "lockedAt": {
+                  "type": "string"
+                },
+                "shippedAt": {
+                  "type": "string"
+                },
+                "cancelRefusedReason": {
+                  "type": "string"
+                },
+                "lostAt": {
+                  "type": "string"
+                },
+                "returnedAt": {
+                  "type": "string"
+                },
+                "outcomePackage": {
+                  "type": "string"
+                },
+                "packages": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "trackingNumber": {
+                        "type": "string"
+                      },
+                      "carrier": {
+                        "type": "string"
+                      },
+                      "state": {
+                        "type": "string"
+                      },
+                      "lastScanNodeId": {
+                        "type": "string"
+                      },
+                      "lastScanAt": {
+                        "type": "string"
+                      },
+                      "deliveredAt": {
+                        "type": "string"
+                      },
+                      "exceptionReason": {
+                        "type": "string"
+                      },
+                      "destinationKind": {
+                        "type": "string"
+                      },
+                      "pickupPointId": {
+                        "type": "string"
+                      },
+                      "pickupPoint": {
+                        "type": [
+                          "null",
+                          "object"
+                        ],
+                        "properties": {
+                          "readyForCollectionAt": {
+                            "type": "string"
+                          },
+                          "holdUntil": {
+                            "type": "string"
+                          },
+                          "collectedAt": {
+                            "type": "string"
+                          },
+                          "proofCode": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "readyForCollectionAt",
+                          "holdUntil"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "etaStart": {
+                        "type": "string"
+                      },
+                      "etaEnd": {
+                        "type": "string"
+                      },
+                      "deliveryPointAdvisory": {
+                        "type": [
+                          "null",
+                          "object"
+                        ],
+                        "properties": {
+                          "reason": {
+                            "type": "string"
+                          },
+                          "flaggedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "flaggedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "trackingNumber",
+                      "destinationKind"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "groupNo",
+                "promiseId",
+                "status",
+                "deliverByEarliest",
+                "deliverByLatest",
+                "packages"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "status",
+          "groups"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read the ship-to delivery address of one order (name, line1, line2, city, region, postalCode, countryCode, phone). It is synthetic PII held only by this context and served by this one read, which REST restricts to label printing; it never appears in an event. Read-only; an unknown or malformed order id fails with not-found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "the order id, e.g. ord-3f9c1a2b"
+          }
+        },
+        "required": [
+          "orderId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_ship_to",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "destinationKind": {
+            "type": "string"
+          },
+          "pickupPointId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "countryCode": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [
+    {
+      "description": "How one placed order is travelling: per shipment group its promise window (deliverByEarliest, deliverByLatest), status, lock/ship times, the at-risk and unsourceable signals, the promise verdict (and how many minutes late it ran) and its packages with carrier, state, scans and exceptions. The ship-to address is never part of it. An unknown or malformed order id is an error.",
+      "mimeType": "application/json",
+      "name": "order tracking",
+      "uriTemplate": "warehouse://customer-ordering/orders/{orderId}/tracking"
+    }
+  ],
+  "prompts": [
+    {
+      "arguments": [
+        {
+          "name": "orderId",
+          "description": "the order the question is about, e.g. ord-3f9c1a2b",
+          "required": true
+        }
+      ],
+      "description": "Standard operating procedure for answering a customer's question about one order: read the order, read its tracking, interpret the promise verdicts and signals, and know what to escalate.",
+      "name": "triage_order_status"
+    }
+  ]
+}
