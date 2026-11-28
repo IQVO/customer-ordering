@@ -1,0 +1,36 @@
+# customer-ordering 0.1.13 (v0.1.13, 1426ff6) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/application/v1
+application:
+  id: customer-ordering
+  name: Customer Ordering
+  kind: bounded-context
+  version: 0.1.13
+  description: Customer Ordering - turns a cart into a customer order (promise per shipment group, ship-to,
+    status and tracking, cancellation); publishes CustomerOrderPlaced and CustomerOrderCancelled on retailnetwork.customer-ordering.events
+  repository: https://github.com/IQVO/customer-ordering
+  owners:
+  - claudioed
+  lifecycle: production
+subdomain:
+  id: retail-network
+  name: Retail Network
+  summary: 'The retail fulfillment network: a separate organization owning the customer, the catalogue,
+    the delivery promise, order sourcing and the parcel network.'
+boundedContext:
+  id: customer-ordering
+  name: Customer Ordering
+  classification: Generic
+  tier: Retail Network, commerce tier
+  purpose: 'Turns a shopper''s cart into a customer order: obtains a promise for every shipment group
+    at checkout, records the order with the shopper and ship-to address (synthetic PII, held only here),
+    shows status and tracking, and handles customer cancellation.'
+  publishes:
+  - retailnetwork.customer-ordering.events
+tags:
+- customerorder
+- order
+- ship-to
+- shopper
+- operation
+assets: system-assets.yaml
+interactions: interactions.yaml

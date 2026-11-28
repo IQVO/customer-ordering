@@ -1,0 +1,20 @@
+{
+  "name": "com.retailnetwork.commerce/customer-ordering",
+  "version": "0.1.13",
+  "title": "Customer Ordering MCP",
+  "description": "Turns a shopper's cart into a customer order: obtains a promise for every shipment group at checkout, records the order with the shopper and ship-to address (synthetic PII, held only here), shows status and tracking, and handles customer cancellation.",
+  "websiteUrl": "https://iqvo.github.io/customer-ordering/",
+  "repository": {
+    "url": "https://github.com/IQVO/customer-ordering",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://localhost:8010/api/mcp/customer-ordering",
+      "protocolVersions": [
+        "2026-07-28"
+      ]
+    }
+  ]
+}
