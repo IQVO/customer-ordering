@@ -118,7 +118,7 @@ missing variable before the listener binds); the embedded migrations run at boot
 
 ```sh
 export DATABASE_URL=postgres://user:***@localhost:5432/customer_ordering?sslmode=disable
-export KAFKA_BROKERS=localhost:9092    # the one broker (from the kind cluster); use what your broker advertises
+export KAFKA_BROKERS=localhost:9092    # the one broker (from the k3s cluster); use what your broker advertises
 export DELIVERY_PROMISE_URL=http://localhost:8081
 export DELIVERY_PROMISE_CONSUMER_GROUP=customer-ordering-delivery-promise
 export ORDER_SOURCING_CONSUMER_GROUP=customer-ordering-order-sourcing

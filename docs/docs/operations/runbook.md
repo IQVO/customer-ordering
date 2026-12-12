@@ -42,7 +42,7 @@ There are **no sweepers or scheduled jobs**: no CronJob template exists in the
 chart, and no `cmd/` binary runs a periodic sweep. The only background loops
 are the outbox relay and the three consumers inside `cmd/api`.
 
-In the kind cluster the deployment values live in `warehouse-infra`
+In the k3s cluster the deployment values live in `warehouse-infra`
 (`helm-values/customer-ordering.yaml`): `mcp`, `a2a` and `frontend` enabled,
 Kong routes `/api/customer-ordering` (prefix stripped),
 `/api/mcp/customer-ordering` (rewritten to `/mcp`) and
