@@ -26,7 +26,7 @@ delivery-promise happen **before** the transaction. Error mapping is in
 | `AddSavedAddress` | shopper | REST `POST /shoppers/{shopperId}/addresses` | none |
 | `GetOrder`, `GetOrderTracking`, `GetShipTo` | any caller | REST, MCP, A2A (`GetShipTo`: REST and MCP only) | none |
 | `GetShopper`, `FindShopperByEmail`, `ListOrdersByShopper` | storefront | REST | none |
-| `Consumer.Apply*` (21 handlers) | Kafka events of three sibling contexts | `internal/adapters/inbound/kafka` | `CustomerOrderCancelled` from `PromiseUnkeepable` only |
+| `Consumer.Apply*` (22 handlers) | Kafka events of three sibling contexts | `internal/adapters/inbound/kafka` | `CustomerOrderCancelled` from `PromiseUnkeepable` only |
 
 ## PlaceOrder
 
@@ -119,7 +119,8 @@ order, unknown group, a status regression, an illegal transition) are logged as
 
 | Event (producer) | Handler | Effect |
 | --- | --- | --- |
-| `PromiseAtRisk` (delivery-promise) | `ApplyPromiseAtRisk` | records the at-risk reason on the group's signal row |
+| `PromiseAtRisk` (delivery-promise) | `ApplyPromiseAtRisk` | records the at-risk reason (free text, `HOLD_LAPSED` included) and its `detectedAt` on the group's signal row; a risk older than the latest risk fact of the group is ignored (ADR 0021) |
+| `PromiseRiskCleared` | `ApplyPromiseRiskCleared` | clears the at-risk reason, so REST, MCP and A2A reads show no risk; a clear whose `clearedAt` is before the latest `PromiseAtRisk` of the group changes nothing (ADR 0021) |
 | `PromiseRevised` | `ApplyPromiseRevised` | `UpdateGroupPromise`: new window, ship-by, node, zone and `revisionNo` (stale revisions ignored); no status change |
 | `PromiseKept`, `PromiseBroken` | `ApplyPromiseKept`, `ApplyPromiseBroken` | records the verdict (and minutes late) in the tracking view |
 | `PromiseUnkeepable` | `ApplyPromiseUnkeepable` | policy `CancelOnUnfulfillable`: the `PROMISED` group becomes `CANCELLED`, `CustomerOrderCancelled` is raised; the order is `CANCELLED` when nothing remains |

@@ -67,10 +67,11 @@ transaction as its effect, so an event is applied at most once.
 
 | Topic (consumer group variable) | Type | Effect (handler in `usecases.Consumer`) |
 | --- | --- | --- |
-| `retailnetwork.delivery-promise.events` (`DELIVERY_PROMISE_CONSUMER_GROUP`) | `com.retailnetwork.commerce.delivery-promise.promise.PromiseAtRisk` | records the at-risk reason (`ApplyPromiseAtRisk`) |
+| `retailnetwork.delivery-promise.events` (`DELIVERY_PROMISE_CONSUMER_GROUP`) | `com.retailnetwork.commerce.delivery-promise.promise.PromiseAtRisk` | records the at-risk reason (`ApplyPromiseAtRisk`; free text, `HOLD_LAPSED` included); a risk older than the latest risk fact of the group changes nothing (ADR 0021) |
 | same | `...promise.PromiseRevised` | new window, ship-by, node, zone; stale `revisionNo` ignored (`ApplyPromiseRevised`) |
 | same | `...promise.PromiseKept`, `...promise.PromiseBroken` | records the verdict and `lateByMinutes` |
 | same | `...promise.PromiseUnkeepable` | policy `CancelOnUnfulfillable`: the group becomes `CANCELLED` and `CustomerOrderCancelled` is raised |
+| same | `...promise.PromiseRiskCleared` | clears the at-risk reason (`ApplyPromiseRiskCleared`); a clear older than the latest `PromiseAtRisk` of the group changes nothing (ADR 0021) |
 | `retailnetwork.order-sourcing.events` (`ORDER_SOURCING_CONSUMER_GROUP`) | `com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked` | group `LOCKED`, order `IN_FULFILLMENT` |
 | same | `...assignment.FulfillmentShipped` | tracking numbers stored, group `SHIPPED` |
 | same | `...assignment.FulfillmentUnsourceable` | reason recorded in the tracking view |
@@ -85,10 +86,11 @@ transaction as its effect, so an event is applied at most once.
 | same | `...journey.PackageReadyForCollection` | a pickup package reached its point: `readyForCollectionAt` and `holdUntil` are stored on the package row and the tracking view shows them (ADR 0016). No aggregate changes |
 | same | `...journey.PackageCollected` | the shopper collected the package: `collectedAt` and the optional `proofCode` are stored on the package row (ADR 0016). No aggregate changes |
 
-Twenty-one types are consumed (five from delivery-promise, five from
+Twenty-two types are consumed (six from delivery-promise, five from
 order-sourcing, eleven from shipping-and-tracking), one `Consumer.Apply*` handler
-each; the code (`internal/adapters/inbound/kafka/handlers.go`), the channel and
-operation lists and the prose in `apis/asyncapi.yaml` all say twenty-one. The
+each; the code (`internal/adapters/inbound/kafka/handlers.go`,
+`handlers_promise.go`), the channel and operation lists and the prose in
+`apis/asyncapi.yaml` all say twenty-two. The
 messages list only the fields this service relies on; unknown fields are ignored
 (tolerant reader).
 
