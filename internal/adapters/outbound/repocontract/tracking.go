@@ -2,6 +2,7 @@ package repocontract
 
 import (
 	"testing"
+	"time"
 
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/readmodel"
@@ -51,6 +52,7 @@ func testTracking(t *testing.T, e Env) {
 		{"a void closes a labelled package only", trackingAVoidClosesALabelledPackageOnly},
 		{"outcomes: the first one wins, are listed per group and survive later scans", trackingOutcomesAreRememberedListedPerGroupAndFinal},
 		{"group signals accumulate per field and sort by group", trackingGroupSignalsAccumulatePerFieldAndSortByG},
+		{"a cleared risk keeps its time and the other signal fields", trackingClearedRiskKeepsItsTime},
 		{"a tracking number shared by several groups lists each of them", trackingSharedNumberHasASetOfGroups},
 		{"a shared package is listed under each group of its order", trackingSharedPackageIsListedPerGroup},
 		{"a delivery and an outcome reach every group of a shared number", trackingSharedDeliveryAndOutcomeReachEveryGroup},
@@ -227,5 +229,27 @@ func trackingOutcomesAreFinal(t *testing.T, e Env) {
 	must(t, e.Tracking.ApplyOutcome(bg(), readmodel.Outcome{TrackingNumber: "TRK-N", OrderID: orderLost, Kind: readmodel.OutcomeLost, At: at(60)}))
 	if p := packageByTN(t, e, orderLost, "TRK-N"); p.State != "DELIVERED" || p.Outcome != readmodel.OutcomeLost {
 		t.Fatalf("package = %+v", p)
+	}
+}
+
+func trackingClearedRiskKeepsItsTime(t *testing.T, e Env) {
+	const order = "o-risk-time"
+	risk, verdict := "PREDICTED_LATE", "KEPT"
+	riskAt := time.Date(2026, 10, 22, 21, 40, 0, 0, time.FixedZone("x", -3*3600))
+	must(t, e.Tracking.PatchGroupSignal(bg(), readmodel.GroupSignalPatch{OrderID: order, GroupNo: 1, AtRiskReason: &risk, AtRiskAt: &riskAt}))
+	must(t, e.Tracking.PatchGroupSignal(bg(), readmodel.GroupSignalPatch{OrderID: order, GroupNo: 2, PromiseVerdict: &verdict}))
+	clearedAt, cleared := riskAt.Add(30*time.Minute), ""
+	must(t, e.Tracking.PatchGroupSignal(bg(), readmodel.GroupSignalPatch{OrderID: order, GroupNo: 1, AtRiskReason: &cleared, AtRiskAt: &clearedAt}))
+	must(t, e.Tracking.PatchGroupSignal(bg(), readmodel.GroupSignalPatch{OrderID: order, GroupNo: 1, PromiseVerdict: &verdict}))
+	got, err := e.Tracking.GroupSignals(bg(), order)
+	must(t, err)
+	if len(got) != 2 {
+		t.Fatalf("signals = %+v", got)
+	}
+	if g := got[0]; g.AtRiskReason != "" || !g.AtRiskAt.Equal(clearedAt) || g.AtRiskAt.Location() != time.UTC || g.PromiseVerdict != verdict {
+		t.Fatalf("group 1 = %+v", g)
+	}
+	if !got[1].AtRiskAt.IsZero() {
+		t.Fatalf("a group without a risk fact has no risk time, got %v", got[1].AtRiskAt)
 	}
 }

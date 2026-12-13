@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -174,14 +175,15 @@ func (r *TrackingRepository) ApplyVoid(ctx context.Context, tn string) error {
 func (r *TrackingRepository) PatchGroupSignal(ctx context.Context, p readmodel.GroupSignalPatch) error {
 	return r.exec(ctx, "patch group signal", func(q querier) error {
 		_, err := q.Exec(ctx, `
-			INSERT INTO group_signals (order_id, group_no, at_risk_reason, unsourceable_reason, promise_verdict, late_by_minutes)
-			VALUES ($1, $2, $3, $4, $5, $6)
+			INSERT INTO group_signals (order_id, group_no, at_risk_reason, unsourceable_reason, promise_verdict, late_by_minutes, at_risk_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
 			ON CONFLICT (order_id, group_no) DO UPDATE SET
 				at_risk_reason = coalesce($3, group_signals.at_risk_reason),
 				unsourceable_reason = coalesce($4, group_signals.unsourceable_reason),
 				promise_verdict = coalesce($5, group_signals.promise_verdict),
-				late_by_minutes = coalesce($6, group_signals.late_by_minutes)`,
-			p.OrderID, p.GroupNo, p.AtRiskReason, p.UnsourceableReason, p.PromiseVerdict, p.LateByMinutes)
+				late_by_minutes = coalesce($6, group_signals.late_by_minutes),
+				at_risk_at = coalesce($7, group_signals.at_risk_at)`,
+			p.OrderID, p.GroupNo, p.AtRiskReason, p.UnsourceableReason, p.PromiseVerdict, p.LateByMinutes, p.AtRiskAt)
 		return err
 	})
 }
@@ -189,7 +191,7 @@ func (r *TrackingRepository) PatchGroupSignal(ctx context.Context, p readmodel.G
 // GroupSignals implements ports.TrackingRepository.
 func (r *TrackingRepository) GroupSignals(ctx context.Context, orderID string) ([]readmodel.GroupSignal, error) {
 	rows, err := queryFor(ctx, r.pool).Query(ctx, `
-		SELECT group_no, coalesce(at_risk_reason, ''), coalesce(unsourceable_reason, ''), coalesce(promise_verdict, ''), late_by_minutes
+		SELECT group_no, coalesce(at_risk_reason, ''), coalesce(unsourceable_reason, ''), coalesce(promise_verdict, ''), late_by_minutes, at_risk_at
 		FROM group_signals WHERE order_id = $1 ORDER BY group_no`, orderID)
 	if err != nil {
 		return nil, fmt.Errorf("read group signals: %w", err)
@@ -198,8 +200,12 @@ func (r *TrackingRepository) GroupSignals(ctx context.Context, orderID string) (
 	out := []readmodel.GroupSignal{}
 	for rows.Next() {
 		g := readmodel.GroupSignal{OrderID: orderID}
-		if err := rows.Scan(&g.GroupNo, &g.AtRiskReason, &g.UnsourceableReason, &g.PromiseVerdict, &g.LateByMinutes); err != nil {
+		var riskAt *time.Time
+		if err := rows.Scan(&g.GroupNo, &g.AtRiskReason, &g.UnsourceableReason, &g.PromiseVerdict, &g.LateByMinutes, &riskAt); err != nil {
 			return nil, fmt.Errorf("scan group signal: %w", err)
+		}
+		if riskAt != nil {
+			g.AtRiskAt = riskAt.UTC()
 		}
 		out = append(out, g)
 	}

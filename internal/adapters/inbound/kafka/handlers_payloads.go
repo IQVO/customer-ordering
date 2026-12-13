@@ -8,9 +8,17 @@ import (
 // are ignored so a producer may add fields without breaking us.
 type (
 	promiseAtRiskData struct {
-		PromiseID string `json:"promiseId"`
-		OrderID   string `json:"orderId"`
-		Reason    string `json:"reason"`
+		PromiseID  string    `json:"promiseId"`
+		OrderID    string    `json:"orderId"`
+		Reason     string    `json:"reason"` // free text, e.g. PREDICTED_LATE, HOLD_LAPSED
+		DetectedAt time.Time `json:"detectedAt"`
+	}
+	promiseRiskClearedData struct {
+		PromiseID     string    `json:"promiseId"`
+		OrderID       string    `json:"orderId"`
+		GroupNo       int       `json:"groupNo"`
+		ClearedReason string    `json:"clearedReason"`
+		ClearedAt     time.Time `json:"clearedAt"`
 	}
 	promiseRevisedData struct {
 		PromiseID         string    `json:"promiseId"`

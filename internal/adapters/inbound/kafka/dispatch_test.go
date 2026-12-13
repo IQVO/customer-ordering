@@ -146,7 +146,7 @@ func TestPayloadValidationPerType(t *testing.T) {
 	}
 	bad := []struct{ c, typ string }{
 		{"p", kafkaconsumer.TypePromiseAtRisk}, {"p", kafkaconsumer.TypePromiseRevised}, {"p", kafkaconsumer.TypePromiseKept},
-		{"p", kafkaconsumer.TypePromiseBroken}, {"p", kafkaconsumer.TypePromiseUnkeepable},
+		{"p", kafkaconsumer.TypePromiseBroken}, {"p", kafkaconsumer.TypePromiseUnkeepable}, {"p", kafkaconsumer.TypePromiseRiskCleared},
 		{"o", kafkaconsumer.TypeFulfillmentLocked}, {"o", kafkaconsumer.TypeFulfillmentShipped}, {"o", kafkaconsumer.TypeFulfillmentUnsourceable},
 		{"o", kafkaconsumer.TypeFulfillmentCancelled}, {"o", kafkaconsumer.TypeFulfillmentCancelRefuse},
 		{"s", kafkaconsumer.TypeLabelIssued}, {"s", kafkaconsumer.TypeLabelVoided}, {"s", kafkaconsumer.TypePackageScanned},
@@ -176,6 +176,7 @@ func TestConsumedTypeStringsAreTheProducersContracts(t *testing.T) {
 		kafkaconsumer.TypePromiseKept:               "com.retailnetwork.commerce.delivery-promise.promise.PromiseKept",
 		kafkaconsumer.TypePromiseBroken:             "com.retailnetwork.commerce.delivery-promise.promise.PromiseBroken",
 		kafkaconsumer.TypePromiseUnkeepable:         "com.retailnetwork.commerce.delivery-promise.promise.PromiseUnkeepable",
+		kafkaconsumer.TypePromiseRiskCleared:        "com.retailnetwork.commerce.delivery-promise.promise.PromiseRiskCleared",
 		kafkaconsumer.TypeFulfillmentLocked:         "com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked",
 		kafkaconsumer.TypeFulfillmentShipped:        "com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentShipped",
 		kafkaconsumer.TypeFulfillmentUnsourceable:   "com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentUnsourceable",
