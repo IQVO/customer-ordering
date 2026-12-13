@@ -26,7 +26,7 @@ throwaway Postgres 16 and the fleet's single Kafka broker.
 | Node 20 or 22 | docs: `>=20`, `web/` CI job: 22 | this documentation site (`docs/`) and the console remote (`web/`) |
 | lefthook | optional | `lefthook install` wires `fmt-check vet lint` at pre-commit and `make check` at pre-push |
 
-The fleet runs **one** Kafka broker: in the kind cluster it is reachable from
+The fleet runs **one** Kafka broker: in the k3s cluster it is reachable from
 the host at `localhost:9092`. The docker-compose Kafka is retired, and this
 repository ships no compose file. `cmd/api` needs Postgres **and** Kafka to
 boot and to be ready; there is no mode without them. `cmd/mcp` and `cmd/a2a`
@@ -77,7 +77,7 @@ docker run -d --rm --name co-pg -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=customer_
 
 export DATABASE_URL='postgres://postgres:pw@127.0.0.1:55432/customer_ordering?sslmode=disable'
 export KAFKA_BROKERS=localhost:9092
-export DELIVERY_PROMISE_URL=http://localhost:8000/api/delivery-promise   # Kong route of the kind cluster
+export DELIVERY_PROMISE_URL=http://localhost:8000/api/delivery-promise   # Kong route of the k3s cluster
 export DELIVERY_PROMISE_CONSUMER_GROUP=customer-ordering-dev-delivery-promise
 export ORDER_SOURCING_CONSUMER_GROUP=customer-ordering-dev-order-sourcing
 export SHIPPING_CONSUMER_GROUP=customer-ordering-dev-shipping
