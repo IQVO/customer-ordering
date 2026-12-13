@@ -84,7 +84,7 @@ func (u PlaceOrder) execute(ctx context.Context, in PlaceOrderInput) (_ views.Or
 	if err := u.requireShopper(ctx, in.ShopperID); err != nil {
 		return views.Order{}, false, err
 	}
-	groups, err := u.promiseGroups(ctx, in)
+	groups, err := u.promiseGroupsWithinBudget(ctx, in)
 	if errors.Is(err, ports.ErrPromiseOfferNotQuotable) {
 		return views.Order{}, false, u.requote(ctx, in)
 	}
@@ -235,11 +235,14 @@ func groupLines(in PlaceOrderInput, g CheckoutGroup) []promising.Line {
 func (u PlaceOrder) promiseGroups(ctx context.Context, in PlaceOrderInput) ([]customerorder.GroupInput, error) {
 	out := make([]customerorder.GroupInput, 0, len(in.Groups))
 	for _, g := range in.Groups {
+		if err := budgetSpent(ctx); err != nil {
+			return nil, err
+		}
 		t, err := u.Promises.MakePromise(ctx, promising.MakeRequest{
 			OrderID: string(in.OrderID), GroupNo: g.GroupNo, OfferID: g.OfferID, Lines: groupLines(in, g),
 		})
 		if err != nil {
-			return nil, err
+			return nil, unavailableOnDeadline(err)
 		}
 		out = append(out, groupInput(g, t))
 	}
@@ -247,7 +250,13 @@ func (u PlaceOrder) promiseGroups(ctx context.Context, in PlaceOrderInput) ([]cu
 		return nil, err
 	}
 	for i, g := range out {
+		if err := budgetSpent(ctx); err != nil {
+			// Nothing of group i was sent: only the groups before it are confirmed.
+			u.compensate(ctx, in.OrderID, out[:i])
+			return nil, err
+		}
 		if err := u.Promises.ConfirmPromise(ctx, g.PromiseID, string(in.OrderID), g.GroupNo); err != nil {
+			err = unavailableOnDeadline(err)
 			u.compensate(ctx, in.OrderID, out[:confirmedBefore(i, err)])
 			return nil, err
 		}

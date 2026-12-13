@@ -138,6 +138,15 @@ Feature: Checkout rules of the documentation: limits, destinations, delivery-pro
       | capacity-exhausted | 409    | promise-capacity-exhausted   | 1         |
       | unavailable        | 503    | delivery-promise-unavailable | 2         |
 
+  Scenario: A delivery-promise that fails once per call is retried inside the checkout (ADR 0020)
+    Given delivery-promise fails the first attempt of every call with 503
+    When the API checks out the cart of 3 lines in 2 groups with Idempotency-Key "flaky-1"
+    Then the API answers 201
+    And every delivery-promise call was attempted twice under one Idempotency-Key
+    And delivery-promise confirmed 2 promises
+    And 1 "CustomerOrderPlaced" events were published
+    And every promise request named order "order-flaky-1"
+
   Scenario: A retry with the same Idempotency-Key after an outage places the order on the same promises
     Given delivery-promise refuses offer "offer-2" with "unavailable"
     When the API checks out the cart of 3 lines in 2 groups with Idempotency-Key "retry-1"

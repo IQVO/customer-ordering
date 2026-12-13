@@ -129,8 +129,9 @@ Full glossary: [Ubiquitous language](/docs/ddd/ubiquitous-language). Top terms:
 
 ## Assumptions
 
-- `delivery-promise` answers within `DELIVERY_PROMISE_TIMEOUT` (default 5 s); the
-  checkout has no fallback promise and answers `503 delivery-promise-unavailable`.
+- `delivery-promise` answers within `DELIVERY_PROMISE_TIMEOUT` (default 5 s, retried twice inside
+  `DELIVERY_PROMISE_BUDGET`, default 10 s); past that the checkout has no fallback promise and
+  answers `503 delivery-promise-unavailable` (ADR 0020).
 - The outbox relay keeps lag small enough that delivery-promise sees
   `CustomerOrderPlaced` before any hold on its side lapses; the code does not
   check this.

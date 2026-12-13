@@ -14,6 +14,8 @@ config:
   logLevel: "debug"
   deliveryPromiseUrl: "http://delivery-promise.example.invalid"
   deliveryPromiseTimeout: "3s"
+  deliveryPromiseBudget: "9s"
+  deliveryPromiseRetries: 1
   outboxRelayInterval: "2s"
   outboxMaxAttempts: 20
   shutdownDrainDelay: "5s"

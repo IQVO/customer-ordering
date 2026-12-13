@@ -106,6 +106,16 @@ config:
   # DELIVERY_PROMISE_TIMEOUT: Go duration per call. Empty = not rendered; the
   # binary defaults to 5s.
   deliveryPromiseTimeout: ""
+  # DELIVERY_PROMISE_BUDGET: Go duration, the checkout-wide deadline over every
+  # delivery-promise call of one checkout, retries included (ADR 0020). It must
+  # be larger than deliveryPromiseTimeout (boot error otherwise). Empty = not
+  # rendered; the binary defaults to 10s.
+  deliveryPromiseBudget: ""
+  # DELIVERY_PROMISE_RETRIES: extra attempts per quote/make/confirm call on a
+  # transport error, timeout or 429/502/503/504, an integer >= 0 (0 = none).
+  # Empty = not rendered; the binary defaults to 2. Quoted in the chart so 0
+  # is a value, not "unset".
+  deliveryPromiseRetries: ""
   # The three consumers always run, each under a STABLE, service-prefixed group
   # id that comes from here, never from the pod name (a rescheduled pod must
   # resume from its committed offsets). All REQUIRED; the chart refuses an empty

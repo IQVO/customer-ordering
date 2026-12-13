@@ -30,6 +30,10 @@ type runtimeEnv struct {
 	brokers                []string
 	deliveryPromiseURL     string
 	deliveryPromiseTimeout time.Duration
+	// deliveryPromiseBudget is the checkout-wide deadline over every call of one
+	// checkout; deliveryPromiseRetries the extra attempts per call (ADR 0020).
+	deliveryPromiseBudget  time.Duration
+	deliveryPromiseRetries int
 	// groups maps a consumer's group variable to its value; every consumer
 	// always runs, so every entry is present.
 	groups map[string]string
@@ -58,6 +62,9 @@ func loadRuntime(env func(string) string) (runtimeEnv, error) {
 			return runtimeEnv{}, fmt.Errorf("DELIVERY_PROMISE_TIMEOUT: %q is not a positive Go duration", raw)
 		}
 		rt.deliveryPromiseTimeout = d
+	}
+	if err := loadPromiseBudget(env, &rt); err != nil {
+		return runtimeEnv{}, err
 	}
 	for _, spec := range consumerSpecs() {
 		group := env(spec.groupEnv)
@@ -194,4 +201,34 @@ func getenv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// defaultPromiseBudget is the checkout-wide deadline when DELIVERY_PROMISE_BUDGET is unset.
+const defaultPromiseBudget = 10 * time.Second
+
+// loadPromiseBudget reads DELIVERY_PROMISE_BUDGET (positive Go duration, default
+// 10s) and DELIVERY_PROMISE_RETRIES (integer >= 0, default 2) and refuses a
+// budget that is not larger than the per-call timeout: a single call would then
+// spend all of it and no retry could ever happen (ADR 0020).
+func loadPromiseBudget(env func(string) string, rt *runtimeEnv) error {
+	rt.deliveryPromiseBudget = defaultPromiseBudget
+	if raw := env("DELIVERY_PROMISE_BUDGET"); raw != "" {
+		d, err := time.ParseDuration(raw)
+		if err != nil || d <= 0 {
+			return fmt.Errorf("DELIVERY_PROMISE_BUDGET: %q is not a positive Go duration", raw)
+		}
+		rt.deliveryPromiseBudget = d
+	}
+	if rt.deliveryPromiseBudget <= rt.deliveryPromiseTimeout {
+		return fmt.Errorf("DELIVERY_PROMISE_BUDGET (%s) must be larger than DELIVERY_PROMISE_TIMEOUT (%s): the budget covers every call of a checkout", rt.deliveryPromiseBudget, rt.deliveryPromiseTimeout)
+	}
+	rt.deliveryPromiseRetries = deliverypromise.DefaultRetries
+	if raw := strings.TrimSpace(env("DELIVERY_PROMISE_RETRIES")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 {
+			return fmt.Errorf("DELIVERY_PROMISE_RETRIES: %q is not an integer >= 0", raw)
+		}
+		rt.deliveryPromiseRetries = n
+	}
+	return nil
 }

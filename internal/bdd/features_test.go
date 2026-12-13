@@ -58,6 +58,7 @@ type world struct {
 	analytics *analyticsWorld
 
 	apiSrv    *httptest.Server
+	flakySrv  *httptest.Server // the HTTP front of a flaky delivery-promise (ADR 0020)
 	apiStatus int
 	apiBody   string
 	apiHeader http.Header
