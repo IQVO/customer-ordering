@@ -39,6 +39,10 @@ type Deps struct {
 	// Metrics records the business outcome of each checkout; nil records
 	// nothing, so unit tests need no wiring.
 	Metrics ports.OrderMetrics
+	// PromiseBudget is the checkout-wide deadline for every delivery-promise
+	// call of one checkout (make and confirm of all groups, with their
+	// retries); 0 = no deadline beyond the per-call timeout (ADR 0020).
+	PromiseBudget time.Duration
 	// ConsolidationKeys derives the consolidation key PlaceOrder puts on the
 	// order (ADR 0012); nil derives none: the event omits the field and the
 	// order never merges.

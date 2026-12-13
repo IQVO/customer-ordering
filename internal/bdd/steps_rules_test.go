@@ -28,6 +28,7 @@ func registerRules(sc *godog.ScenarioContext, w *world) {
 	})
 	registerRuleCheckoutSteps(sc, w)
 	registerRulePromiseSteps(sc, w)
+	registerFlakyPromiseSteps(sc, w)
 	registerRuleDestinationSteps(sc, w)
 	registerRuleCancelSteps(sc, w)
 	registerRuleFulfilmentSteps(sc, w)

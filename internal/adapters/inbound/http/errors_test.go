@@ -114,12 +114,40 @@ func TestEveryTypedErrorHasItsStatus(t *testing.T) {
 		{ports.ErrConcurrentUpdate, 409, "concurrent-update"},
 		{shared.ErrIllegalTransition, 409, "illegal-transition"},
 		{shared.ErrValidation, 422, "validation-failed"},
+		{ports.ErrPromiseContract, 500, "internal-error"},
 		{errors.New("anything else"), 500, "internal-error"},
 	} {
 		status, slug := httpadapter.ProblemOf(fmt.Errorf("wrapped: %w", c.err))
 		if status != c.status || slug != c.slug {
 			t.Fatalf("%v = %d %s, want %d %s", c.err, status, slug, c.status, c.slug)
 		}
+	}
+}
+
+// ADR 0020: a 503 delivery-promise-unavailable tells the shopper when to retry
+// (with the same Idempotency-Key); no other problem carries the header.
+func TestAnUnavailableDeliveryPromiseAnswersRetryAfter(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("budget spent: %w", ports.ErrPromiseUnavailable), "5"},
+		{ports.ErrPromiseContract, ""},
+		{ports.ErrPromiseCapacityExhausted, ""},
+	} {
+		rec := httptest.NewRecorder()
+		httpadapter.WriteError(rec, httptest.NewRequest("POST", "/checkout", nil), c.err)
+		if got := rec.Header().Get("Retry-After"); got != c.want {
+			t.Fatalf("%v: Retry-After = %q, want %q", c.err, got, c.want)
+		}
+	}
+}
+
+func TestAContractErrorFromDeliveryPromiseIsAnOpaque500(t *testing.T) {
+	rec := httptest.NewRecorder()
+	httpadapter.WriteError(rec, httptest.NewRequest("POST", "/checkout", nil), fmt.Errorf("make: %w: status 400 secret-detail", ports.ErrPromiseContract))
+	if rec.Code != 500 || strings.Contains(rec.Body.String(), "secret-detail") || !strings.Contains(rec.Body.String(), "/problems/internal-error") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }
 

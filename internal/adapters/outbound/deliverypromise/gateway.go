@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,17 +36,23 @@ const maxResponseBytes = 1 << 20
 type Gateway struct {
 	base   string
 	client *http.Client
+	retry  retryPolicy
 }
 
 var _ ports.PromiseGateway = (*Gateway)(nil)
 
 // New builds a Gateway for the delivery-promise base URL (no trailing slash
-// needed). A nil client gets one with DefaultTimeout.
-func New(baseURL string, client *http.Client) *Gateway {
+// needed). A nil client gets one with DefaultTimeout. Without WithRetries a
+// call is a single attempt; see retry.go for the bounded retry (ADR 0020).
+func New(baseURL string, client *http.Client, opts ...Option) *Gateway {
 	if client == nil {
 		client = &http.Client{Timeout: DefaultTimeout}
 	}
-	return &Gateway{base: strings.TrimRight(baseURL, "/"), client: client}
+	g := &Gateway{base: strings.TrimRight(baseURL, "/"), client: client, retry: defaultRetryPolicy()}
+	for _, o := range opts {
+		o(g)
+	}
+	return g
 }
 
 type lineDTO struct {
@@ -140,7 +147,7 @@ func (g *Gateway) QuoteOffers(ctx context.Context, destination promising.Destina
 	} else {
 		body["destinationPostalPrefix"] = destination.PostalPrefix
 	}
-	if err := g.post(ctx, "/delivery-quotes", uuid.NewString(), body, &resp); err != nil {
+	if err := g.postWithRetry(ctx, "quote", "/delivery-quotes", uuid.NewString(), body, &resp); err != nil {
 		return nil, err
 	}
 	out := make([]promising.Offer, 0, len(resp.Offers))
@@ -161,7 +168,7 @@ func (g *Gateway) QuoteOffers(ctx context.Context, destination promising.Destina
 func (g *Gateway) MakePromise(ctx context.Context, req promising.MakeRequest) (promising.Terms, error) {
 	var p promiseDTO
 	key := fmt.Sprintf("%s:%d", req.OrderID, req.GroupNo)
-	if err := g.post(ctx, "/promises", key, map[string]any{"offerId": req.OfferID, "lines": linesDTO(req.Lines)}, &p); err != nil {
+	if err := g.postWithRetry(ctx, "make", "/promises", key, map[string]any{"offerId": req.OfferID, "lines": linesDTO(req.Lines)}, &p); err != nil {
 		return promising.Terms{}, err
 	}
 	if p.PromiseID == "" {
@@ -178,7 +185,7 @@ func (g *Gateway) MakePromise(ctx context.Context, req promising.MakeRequest) (p
 // with {orderId, groupNo} and the Idempotency-Key "<orderId>:<groupNo>:confirm".
 func (g *Gateway) ConfirmPromise(ctx context.Context, promiseID, orderID string, groupNo int) error {
 	key := fmt.Sprintf("%s:%d:confirm", orderID, groupNo)
-	return g.post(ctx, "/promises/"+url.PathEscape(promiseID)+"/confirmations", key, map[string]any{"orderId": orderID, "groupNo": groupNo}, nil)
+	return g.postWithRetry(ctx, "confirm", "/promises/"+url.PathEscape(promiseID)+"/confirmations", key, map[string]any{"orderId": orderID, "groupNo": groupNo}, nil)
 }
 
 // CancelPromise implements ports.PromiseGateway: POST /promises/{id}/cancellations
@@ -197,8 +204,9 @@ func (g *Gateway) CancelPromise(ctx context.Context, promiseID, orderID string, 
 
 // post sends one JSON POST (no body when body is nil) and maps the answer: 2xx
 // decodes into out (when non-nil); 404, 409 and 422 are the typed refusals of
-// mapRefusal; anything else, a transport error or a timeout is
-// ports.ErrPromiseUnavailable.
+// mapRefusal; any other 4xx is ports.ErrPromiseContract; anything else, a
+// transport error or a timeout is ports.ErrPromiseUnavailable. The answers
+// worth another attempt come back as a *callError (retry.go).
 func (g *Gateway) post(ctx context.Context, path, idempotencyKey string, body, out any) error {
 	var reader io.Reader
 	if body != nil {
@@ -221,7 +229,7 @@ func (g *Gateway) post(ctx context.Context, path, idempotencyKey string, body, o
 	}
 	resp, err := g.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: %w", ports.ErrPromiseUnavailable, err)
+		return &callError{err: fmt.Errorf("%w: %w", ports.ErrPromiseUnavailable, err), retry: true, reason: transportReason(err)}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	payload, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
@@ -237,11 +245,17 @@ func (g *Gateway) post(ctx context.Context, path, idempotencyKey string, body, o
 		}
 		return nil
 	}
-	return mapRefusal(resp.StatusCode, payload)
+	err = mapRefusal(resp.StatusCode, payload)
+	if retryableStatus(resp.StatusCode) {
+		return &callError{err: err, retry: true, reason: "http-" + strconv.Itoa(resp.StatusCode), after: parseRetryAfter(resp.Header.Get("Retry-After"), time.Now())}
+	}
+	return err
 }
 
 // mapRefusal turns a non-2xx answer into the typed error of the port. The
 // problem slug (the last segment of `type`) tells the 409/422 flavours apart.
+// A 4xx the contract does not know (400, 401, 403, 405, ...) is
+// ports.ErrPromiseContract, so a bug of ours is not mistaken for an outage.
 func mapRefusal(status int, payload []byte) error {
 	var p problemDTO
 	_ = json.Unmarshal(payload, &p)
@@ -259,6 +273,9 @@ func mapRefusal(status int, payload []byte) error {
 		return fmt.Errorf("%w: %s", ports.ErrPromiseGroupSpansNodes, detail)
 	case status == http.StatusNotFound || status == http.StatusConflict || status == http.StatusUnprocessableEntity:
 		return fmt.Errorf("%w: %d %s", ports.ErrPromiseOfferNotQuotable, status, detail)
+	}
+	if status >= 400 && status < 500 && status != http.StatusTooManyRequests {
+		return fmt.Errorf("%w: status %d %s", ports.ErrPromiseContract, status, detail)
 	}
 	return fmt.Errorf("%w: status %d", ports.ErrPromiseUnavailable, status)
 }

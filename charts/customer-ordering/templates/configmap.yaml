@@ -20,6 +20,12 @@ data:
   {{- if ne (toString .Values.config.deliveryPromiseTimeout) "" }}
   DELIVERY_PROMISE_TIMEOUT: {{ .Values.config.deliveryPromiseTimeout | quote }}
   {{- end }}
+  {{- if ne (toString .Values.config.deliveryPromiseBudget) "" }}
+  DELIVERY_PROMISE_BUDGET: {{ .Values.config.deliveryPromiseBudget | quote }}
+  {{- end }}
+  {{- if ne (toString .Values.config.deliveryPromiseRetries) "" }}
+  DELIVERY_PROMISE_RETRIES: {{ .Values.config.deliveryPromiseRetries | quote }}
+  {{- end }}
   DELIVERY_PROMISE_CONSUMER_GROUP: {{ .Values.config.deliveryPromiseConsumerGroup | quote }}
   ORDER_SOURCING_CONSUMER_GROUP: {{ .Values.config.orderSourcingConsumerGroup | quote }}
   SHIPPING_CONSUMER_GROUP: {{ .Values.config.shippingConsumerGroup | quote }}

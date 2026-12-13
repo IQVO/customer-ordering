@@ -60,6 +60,8 @@ ENABLE_EVERYTHING = BASE + [
     "--set", "gatewayApi.enabled=true",
     "--set", "ingress.enabled=true",
     "--set", "config.deliveryPromiseTimeout=3s",
+    "--set", "config.deliveryPromiseBudget=9s",
+    "--set", "config.deliveryPromiseRetries=1",
     "--set", "config.outboxRelayInterval=2s",
     "--set", "config.shutdownDrainDelay=5s",
     "--set", "database.migrationsUrl=postgres://u@example.invalid:5432/direct",
@@ -83,7 +85,7 @@ ENABLE_ALL_COMPONENTS = ENABLE_EVERYTHING + [
 # delivery-promise. The frontend renders no env at all.
 MCP_STRAY = {
     "KAFKA_BROKERS", "OUTBOX_RELAY_INTERVAL", "OUTBOX_MAX_ATTEMPTS",
-    "DELIVERY_PROMISE_URL", "DELIVERY_PROMISE_TIMEOUT",
+    "DELIVERY_PROMISE_URL", "DELIVERY_PROMISE_TIMEOUT", "DELIVERY_PROMISE_BUDGET", "DELIVERY_PROMISE_RETRIES",
     "DELIVERY_PROMISE_CONSUMER_GROUP", "ORDER_SOURCING_CONSUMER_GROUP", "SHIPPING_CONSUMER_GROUP",
 }
 # The analytics read side never sees the OLTP database, the consolidation secret,
@@ -97,7 +99,7 @@ MCP_ENV = ("MCP_ADDR", "LOG_LEVEL", "SERVICE_VERSION", "ENVIRONMENT", "DATABASE_
 # Every variable cmd/api reads, with a dedicated chart value.
 API_ENV = (
     "HTTP_ADDR", "LOG_LEVEL", "DATABASE_URL", "MIGRATIONS_DATABASE_URL", "KAFKA_BROKERS",
-    "DELIVERY_PROMISE_URL", "DELIVERY_PROMISE_TIMEOUT",
+    "DELIVERY_PROMISE_URL", "DELIVERY_PROMISE_TIMEOUT", "DELIVERY_PROMISE_BUDGET", "DELIVERY_PROMISE_RETRIES",
     "DELIVERY_PROMISE_CONSUMER_GROUP", "ORDER_SOURCING_CONSUMER_GROUP", "SHIPPING_CONSUMER_GROUP",
     "OUTBOX_RELAY_INTERVAL", "OUTBOX_MAX_ATTEMPTS", "SHUTDOWN_DRAIN_DELAY", "CONSOLIDATION_KEY_SECRET",
 )
@@ -206,7 +208,7 @@ def check_components(docs: list[dict], failures: list[str]) -> None:
     duplicates = sorted({n for n in api_env if api_env.count(n) > 1})
     if duplicates:
         failures.append(f"the api Deployment renders env vars twice: {duplicates}")
-    for name, want in (("DELIVERY_PROMISE_TIMEOUT", "3s"), ("OUTBOX_RELAY_INTERVAL", "2s"), ("SHUTDOWN_DRAIN_DELAY", "5s")):
+    for name, want in (("DELIVERY_PROMISE_TIMEOUT", "3s"), ("DELIVERY_PROMISE_BUDGET", "9s"), ("DELIVERY_PROMISE_RETRIES", "1"), ("OUTBOX_RELAY_INTERVAL", "2s"), ("SHUTDOWN_DRAIN_DELAY", "5s")):
         if env_value(api, name) != want:
             failures.append(f"the api Deployment renders {name}={env_value(api, name)!r}, want {want!r}")
 
@@ -350,7 +352,7 @@ def main() -> int:
         failures.append(f"optional templates rendered with default values: {stray}")
     dep = next(d for d in defaults if d.get("kind") == "Deployment")
     names = env_names(dep)
-    off = {"DELIVERY_PROMISE_TIMEOUT", "OUTBOX_RELAY_INTERVAL", "SHUTDOWN_DRAIN_DELAY", "CONSOLIDATION_KEY_SECRET"}
+    off = {"DELIVERY_PROMISE_TIMEOUT", "DELIVERY_PROMISE_BUDGET", "DELIVERY_PROMISE_RETRIES", "OUTBOX_RELAY_INTERVAL", "SHUTDOWN_DRAIN_DELAY", "CONSOLIDATION_KEY_SECRET"}
     if off & set(names):
         failures.append(f"these must be off with default values: {sorted(off & set(names))}")
     for want in ("KAFKA_BROKERS", "DELIVERY_PROMISE_URL", *(k for k in API_ENV if k.endswith("_CONSUMER_GROUP"))):

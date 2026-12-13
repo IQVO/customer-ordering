@@ -37,6 +37,57 @@ func TestLoadRuntimeAcceptsAFullEnvironment(t *testing.T) {
 	}
 }
 
+func TestLoadRuntimeReadsTheBudgetAndRetries(t *testing.T) {
+	rt, err := loadRuntime(envOf(fullEnv()))
+	if err != nil || rt.deliveryPromiseBudget != 10*time.Second || rt.deliveryPromiseRetries != 2 {
+		t.Fatalf("defaults = %v %d err %v", rt.deliveryPromiseBudget, rt.deliveryPromiseRetries, err)
+	}
+	env := fullEnv()
+	env["DELIVERY_PROMISE_BUDGET"], env["DELIVERY_PROMISE_RETRIES"] = "8s", "0"
+	rt, err = loadRuntime(envOf(env))
+	if err != nil || rt.deliveryPromiseBudget != 8*time.Second || rt.deliveryPromiseRetries != 0 {
+		t.Fatalf("set = %v %d err %v", rt.deliveryPromiseBudget, rt.deliveryPromiseRetries, err)
+	}
+}
+
+func TestLoadRuntimeRefusesABadBudgetOrRetriesNamingTheVariable(t *testing.T) {
+	for _, c := range []struct{ name, value, env string }{
+		{"DELIVERY_PROMISE_BUDGET", "soon", ""},
+		{"DELIVERY_PROMISE_BUDGET", "0s", ""},
+		{"DELIVERY_PROMISE_BUDGET", "-3s", ""},
+		{"DELIVERY_PROMISE_RETRIES", "many", ""},
+		{"DELIVERY_PROMISE_RETRIES", "-1", ""},
+		{"DELIVERY_PROMISE_RETRIES", "1.5", ""},
+	} {
+		env := fullEnv()
+		env[c.name] = c.value
+		if _, err := loadRuntime(envOf(env)); err == nil || !strings.Contains(err.Error(), c.name) {
+			t.Fatalf("%s=%q: %v", c.name, c.value, err)
+		}
+	}
+}
+
+func TestLoadRuntimeRefusesABudgetThatTheCallTimeoutAlreadySpends(t *testing.T) {
+	for _, c := range []struct{ timeout, budget string }{
+		{"", "5s"},    // the default 5s timeout equals the budget
+		{"", "2s"},    // below the default timeout
+		{"10s", ""},   // the default 10s budget equals the timeout
+		{"30s", "9s"}, // clearly below
+	} {
+		env := fullEnv()
+		if c.timeout != "" {
+			env["DELIVERY_PROMISE_TIMEOUT"] = c.timeout
+		}
+		if c.budget != "" {
+			env["DELIVERY_PROMISE_BUDGET"] = c.budget
+		}
+		_, err := loadRuntime(envOf(env))
+		if err == nil || !strings.Contains(err.Error(), "DELIVERY_PROMISE_BUDGET") || !strings.Contains(err.Error(), "DELIVERY_PROMISE_TIMEOUT") {
+			t.Fatalf("timeout %q budget %q: %v", c.timeout, c.budget, err)
+		}
+	}
+}
+
 func TestLoadRuntimeNamesTheMissingVariable(t *testing.T) {
 	for _, name := range []string{"DATABASE_URL", "KAFKA_BROKERS", "DELIVERY_PROMISE_URL", "DELIVERY_PROMISE_CONSUMER_GROUP", "ORDER_SOURCING_CONSUMER_GROUP", "SHIPPING_CONSUMER_GROUP"} {
 		env := fullEnv()

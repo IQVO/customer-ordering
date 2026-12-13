@@ -8,8 +8,12 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/usecases"
 )
+
+// promiseRetryAfter is the Retry-After (seconds) of a 503 delivery-promise-unavailable.
+const promiseRetryAfter = "5"
 
 // maxBodyBytes bounds a request body; every body here is a few KiB.
 const maxBodyBytes = 64 << 10
@@ -56,6 +60,10 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	e := entryFor(err)
 	p := e.p
 	markReplay(w, e.replay)
+	if errors.Is(err, ports.ErrPromiseUnavailable) {
+		// The shopper retries with the same Idempotency-Key (ADR 0019, 0020).
+		w.Header().Set("Retry-After", promiseRetryAfter)
+	}
 	detail := err.Error()
 	if p == internalProblem {
 		slog.ErrorContext(r.Context(), "request failed", "error", sanitizeLog(err.Error()), "method", logReplacer.Replace(r.Method), "path", sanitizeLog(r.URL.Path))

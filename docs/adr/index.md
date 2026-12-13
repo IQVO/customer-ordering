@@ -33,3 +33,4 @@ The *Status* column is copied from each ADR's own `## Status` section.
 | [0017](./0017-notification-policy-and-shopper-notice-decided.md) | the notification policy and `ShopperNoticeDecided` | Accepted (2026-11-14) |
 | [0018](./0018-analytics-read-side.md) | analytics read side | Accepted (2026-11-17) |
 | [0019](./0019-every-problem-type-has-a-replay-class.md) | every problem type has a replay class; a retryable refusal is not stored | Accepted (2026-11-18) |
+| [0020](./0020-bounded-retry-and-a-checkout-budget-for-delivery-promise.md) | bounded retry and a checkout budget for delivery-promise; no fallback promise | Accepted (2026-12-13) |

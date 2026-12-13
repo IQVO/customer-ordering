@@ -29,6 +29,12 @@ var (
 	// ErrPromiseUnavailable: delivery-promise is unreachable, timed out or
 	// answered with a server error (503 delivery-promise-unavailable).
 	ErrPromiseUnavailable = errors.New("delivery-promise unavailable")
+	// ErrPromiseContract: delivery-promise answered a request it refuses as
+	// such (a 4xx other than the refusals above, for example 400, 401, 403 or
+	// 405): a contract bug on this side, never an outage and never worth a
+	// retry (ADR 0020). It has no problem type: the REST adapter answers the
+	// opaque 500 internal-error and logs the error.
+	ErrPromiseContract = errors.New("delivery-promise rejected the request")
 	// ErrPromiseNotCancellable: delivery-promise refused the compensating
 	// cancel (404 not-found, or 409 illegal-transition because the promise is
 	// not CONFIRMED or AT_RISK: PROVISIONAL, KEPT, BROKEN or RELEASED).
