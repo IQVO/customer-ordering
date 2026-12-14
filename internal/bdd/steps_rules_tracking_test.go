@@ -156,6 +156,7 @@ func checkMinute(root map[string]any, what, path string, minute int) error {
 func registerRuleTrackingSteps(sc *godog.ScenarioContext, w *world) {
 	registerRuleTrackingAssertions(sc, w)
 	registerRuleSignalSteps(sc, w)
+	registerRuleRiskClearedSteps(sc, w)
 	registerRuleJourneySteps(sc, w)
 }
 

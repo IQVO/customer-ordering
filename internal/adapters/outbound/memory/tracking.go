@@ -212,6 +212,9 @@ func (r *TrackingRepository) PatchGroupSignal(ctx context.Context, p readmodel.G
 	if p.AtRiskReason != nil {
 		g.AtRiskReason = *p.AtRiskReason
 	}
+	if p.AtRiskAt != nil {
+		g.AtRiskAt = p.AtRiskAt.UTC()
+	}
 	if p.UnsourceableReason != nil {
 		g.UnsourceableReason = *p.UnsourceableReason
 	}

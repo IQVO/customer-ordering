@@ -78,7 +78,7 @@ Source: `internal/application/usecases/checkout.go`, `shopper.go`,
 flowchart TB
     subgraph PR["delivery-promise events"]
       DE1["delivery-promise:<br/>PromiseRevised"]:::event
-      DE2["delivery-promise:<br/>PromiseAtRisk, Kept, Broken"]:::event
+      DE2["delivery-promise:<br/>PromiseAtRisk, RiskCleared, Kept, Broken"]:::event
     end
     subgraph SO["order-sourcing events"]
       SE1["order-sourcing:<br/>FulfillmentLocked"]:::event
@@ -187,4 +187,4 @@ Source: `internal/application/usecases/cancel.go`,
 | H3 | Producers key by their own ids, so a delivery or outcome can arrive before `FulfillmentShipped`; the code stores and replays it, an unknown order is skipped, not retried. | `consume_tracking.go`, ADR 0002 A7 |
 | H4 | `ErrCancelAfterLock` is advisory: a lock this service has not consumed yet cannot be seen, and order-sourcing's answer decides. | `customerorder/cancel.go` |
 | H5 | If publishing to a `.dlq` topic fails, the consumer keeps retrying and the partition is blocked. | [Runbook](/docs/operations/runbook#consumers-and-the-dlq) |
-| H6 | Resolved: the `apis/asyncapi.yaml` description counted the consumed events wrong more than once ("Fifteen events" while listing seventeen, "Eighteen" while listing nineteen, "Twenty" while listing twenty-one). It now says twenty-one, matching the 21 messages of its `receive` operations and the 21 handlers in `kafka/handlers.go`. | `apis/asyncapi.yaml` info description, `kafka/handlers.go` |
+| H6 | Resolved: the `apis/asyncapi.yaml` description counted the consumed events wrong more than once ("Fifteen events" while listing seventeen, "Eighteen" while listing nineteen, "Twenty" while listing twenty-one). It now says twenty-two, matching the 22 messages of its `receive` operations and the 22 handlers in `kafka/handlers.go` and `kafka/handlers_promise.go`. | `apis/asyncapi.yaml` info description, `kafka/handlers.go` |
