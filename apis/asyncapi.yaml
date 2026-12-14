@@ -321,7 +321,7 @@ components:
       name: PromiseRiskCleared
       title: PromiseRiskCleared (consumed)
       summary: An at-risk promise is on time again; the group's at-risk reason is cleared.
-      description: '`type` = `com.retailnetwork.commerce.delivery-promise.promise.PromiseRiskCleared` produced by delivery-promise on `retailnetwork.delivery-promise.events` (subject and key = the promiseId). Clears the at-risk reason of the group holding the promise, so GET /orders/{id}/tracking, MCP and A2A show no risk. Out of order (ADR 0021): a clear whose `clearedAt` (else the event `time`) is before the `detectedAt` of the latest PromiseAtRisk applied to the group changes nothing. An unknown order or promise is logged and skipped. Dispatch on the full type; unknown fields are ignored.'
+      description: '`type` = `com.retailnetwork.commerce.delivery-promise.promise.PromiseRiskCleared` produced by delivery-promise on `retailnetwork.delivery-promise.events` (subject and key = the promiseId). Clears the at-risk reason of the group holding the promise, so GET /orders/{id}/tracking, MCP and A2A show no risk. Out of order (ADR 0021): a clear whose `clearedAt` (else the event `time`) is before the latest risk fact applied to the group (raised or cleared) changes nothing. An unknown order or promise is logged and skipped. Dispatch on the full type; unknown fields are ignored.'
       contentType: application/cloudevents+json
       tags:
       - name: consumed
