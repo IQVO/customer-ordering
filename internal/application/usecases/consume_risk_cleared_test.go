@@ -85,6 +85,17 @@ func TestAtRiskOlderThanTheClearIsNotRaisedAgain(t *testing.T) {
 	}
 }
 
+func TestAtRiskReplayedAfterANewerClearStaysCleared(t *testing.T) {
+	f := newFx(t)
+	id := f.place()
+	atRisk(t, f, id, "PREDICTED_LATE", at(20))
+	cleared(t, f, id, at(30))                  // the clear moves the group's risk time to minute 30
+	atRisk(t, f, id, "PREDICTED_LATE", at(20)) // the same risk redelivered under a new event id
+	if got := riskOf(t, f, id, 1); got != "" {
+		t.Fatalf("a risk replayed after a newer clear must not come back, got %q", got)
+	}
+}
+
 func TestRiskClearedWithoutARiskIsANoOp(t *testing.T) {
 	f := newFx(t)
 	id := f.place()

@@ -2,6 +2,7 @@ package kafka_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	kafkaconsumer "github.com/claudioed/customer-ordering/internal/adapters/inbound/kafka"
@@ -69,8 +70,14 @@ func TestAMalformedPromiseRiskClearedIsRefused(t *testing.T) {
 		"no orderId":       {"promiseId": "p-1", "groupNo": 1, "clearedAt": "2026-10-22T22:10:00Z"},
 		"clearedAt a word": {"promiseId": "p-1", "orderId": orderID, "groupNo": 1, "clearedAt": "soon"},
 	} {
-		if err := handle(t, c, event("bad-"+name, kafkaconsumer.TypePromiseRiskCleared, data)); err == nil {
-			t.Fatalf("%s must be refused (dead-lettered)", name)
+		err := handle(t, c, event("bad-"+name, kafkaconsumer.TypePromiseRiskCleared, data))
+		// A poison error ("poison message: malformed event payload: ...") is
+		// dead-lettered at once; any other error is retried as transient.
+		if err == nil || !strings.HasPrefix(err.Error(), "poison message: malformed event payload") {
+			t.Fatalf("%s must be dead-lettered as a malformed payload, got %v", name, err)
+		}
+		if w.claimed(t, "bad-"+name) {
+			t.Fatalf("%s: a poison event must not be claimed", name)
 		}
 	}
 }
