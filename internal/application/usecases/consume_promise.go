@@ -36,21 +36,6 @@ func (c Consumer) signal(ctx context.Context, orderID, promiseID string, fill fu
 	return c.Tracking.PatchGroupSignal(ctx, p)
 }
 
-// PromiseAtRisk is the consumed delivery-promise event of the same name.
-type PromiseAtRisk struct {
-	PromiseID string
-	OrderID   string
-	Reason    string
-}
-
-// ApplyPromiseAtRisk records the reason in the tracking view.
-func (c Consumer) ApplyPromiseAtRisk(ctx context.Context, m Meta, in PromiseAtRisk) error {
-	return c.handle(ctx, m, func(ctx context.Context) error {
-		reason := reasonOrDefault(in.Reason)
-		return c.signal(ctx, in.OrderID, in.PromiseID, func(p *readmodel.GroupSignalPatch) { p.AtRiskReason = &reason })
-	})
-}
-
 // PromiseRevised is the consumed delivery-promise event of the same name.
 type PromiseRevised struct {
 	PromiseID         string

@@ -168,6 +168,7 @@ type GroupSignalPatch struct {
 	OrderID            string
 	GroupNo            int
 	AtRiskReason       *string
+	AtRiskAt           *time.Time // time of the latest risk fact applied (raised or cleared)
 	UnsourceableReason *string
 	PromiseVerdict     *string
 	LateByMinutes      *int
@@ -179,6 +180,7 @@ type GroupSignal struct {
 	OrderID            string
 	GroupNo            int
 	AtRiskReason       string
+	AtRiskAt           time.Time // zero when no risk fact was applied yet
 	UnsourceableReason string
 	PromiseVerdict     string
 	LateByMinutes      *int
