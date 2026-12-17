@@ -131,6 +131,7 @@ authoritative; unknown fields are ignored).
 | `PromiseKept` | same | `promiseId`, `orderId`, `nodeId`, `deliveredAt`, `deliverByLatest` | verdict `KEPT` in the tracking view |
 | `PromiseBroken` | same | as above plus `lateByMinutes`, `cause` | verdict `BROKEN` with minutes late |
 | `PromiseUnkeepable` | same | `promiseId`, `orderId`, `groupNo`, `reason` | `CancelUnkeepableGroup` (policy `CancelOnUnfulfillable`) |
+| `PromiseRiskCleared` | same | `promiseId`, `orderId`, `clearedAt` | at-risk reason cleared on the group's signal row, unless a newer `PromiseAtRisk` was applied (ADR 0021) |
 | `FulfillmentLocked` | `commerce.order-sourcing.assignment` | `assignmentId`, `orderId`, `groupNo`, `nodeId`, `lockedAt`, `promiseId` | `MarkInFulfillment`; stores the assignment link |
 | `FulfillmentShipped` | same | `assignmentId`, `orderId`, `groupNo`, `nodeId`, `trackingNumbers`, `shippedAt` | `MarkGroupShipped`; replays early package events |
 | `FulfillmentUnsourceable` | same | `orderId`, `groupNo`, `promiseId`, `excludedNodes`, `reason` | reason in the tracking view only |

@@ -30,6 +30,16 @@ Feature: The tracking view shows the facts other contexts own and never moves th
     And delivery-promise reports the promise of group 1 at risk with "CARRIER_DELAY" as event "ev-risk-1"
     Then the tracking view of group 1 shows atRiskReason "WEATHER"
 
+  Scenario: A late load that recovers clears the at-risk reason, but an older clear never hides a newer risk
+    When delivery-promise reports the promise of group 1 at risk with "PREDICTED_LATE" detected at minute 100
+    And delivery-promise clears the risk of the promise of group 1 at minute 110
+    Then the tracking view of group 1 shows no atRiskReason
+    When delivery-promise reports the promise of group 2 at risk with "HOLD_LAPSED" detected at minute 120
+    And delivery-promise clears the risk of the promise of group 2 at minute 115
+    Then the tracking view of group 2 shows atRiskReason "HOLD_LAPSED"
+    And group 1 is "PROMISED"
+    And the order is "PLACED"
+
   Scenario: A package shows its carrier, its newest scan and its exception without moving the order
     Given order-sourcing locks group 1
     And order-sourcing ships group 1 with packages "TRK-1"

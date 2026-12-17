@@ -176,11 +176,12 @@ subscriptions:
           - com.retailnetwork.commerce.delivery-promise.promise.PromiseKept
           - com.retailnetwork.commerce.delivery-promise.promise.PromiseBroken
           - com.retailnetwork.commerce.delivery-promise.promise.PromiseUnkeepable
+          - com.retailnetwork.commerce.delivery-promise.promise.PromiseRiskCleared
     business:
       capability: ordering.tracking
       process: promise-follow-up
       useCases: [Consumer]
-      purpose: Keep the order's group promises and the OrderTrackingView current (at-risk reason, revised window, kept or broken verdict) and cancel a group whose promise became unkeepable.
+      purpose: Keep the order's group promises and the OrderTrackingView current (at-risk reason raised or cleared, revised window, kept or broken verdict) and cancel a group whose promise became unkeepable.
 
   - id: consume-order-sourcing-receive-order-sourcing-events
     operation:
