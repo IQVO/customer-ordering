@@ -1,0 +1,4 @@
+go test fuzz v1
+byte('\x06')
+[]byte("{\"AssignmentId\":\"0\",\"orderId\":\"order-1\",\"groupNo\":1}")
+bool(true)
