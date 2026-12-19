@@ -94,6 +94,15 @@ Several rules have a companion `...SensorBites` test that feeds the detector a
 bad fixture and expects it to fail, so a rule cannot go green by finding
 nothing.
 
+## Model-based tests
+
+`PBT.md` (section "Model-based coverage") classifies every domain package and lists its property tests, following the
+fleet rule `.claude/rules/fleet/property-and-fuzz-testing.md`. The model-based rapid tests
+(`TestCustomerOrderModelProp`, `TestShopperModelProp`, `TestNotificationPolicyModelProp`, `TestOrderServiceModelProp`)
+each run random command sequences against an independent model and check every return, error, event and invariant, with
+a `...Coverage` twin that fails when an action never ran. `make prop` runs every property test at 1000 checks per
+property (only the packages that import rapid). These tests are what the per-PR mutation job measures (next section).
+
 ## Mutation testing
 
 `.gremlins.yaml` sets one worker, a timeout coefficient of 30 and thresholds
@@ -102,7 +111,8 @@ as 0 by gremlins v0.6.0 and leaves the gate dormant). The last measurement recor
 in the file (2026-11-15, gremlins v0.6.0) is 100% efficacy and mutant coverage for
 each domain package: `shared` (49 killed), `shipto` (21), `shopper` (22),
 `customerorder` (205), `notice` (26), 0 lived. `make mutation` and the
-`mutation-fast` job loop over every `internal/domain/*/` package.
+`mutation-fast` job loop over every `internal/domain/*/` package (`MUTATION_FAST_PKG`) and
+`internal/analytics/report` (`MUTATION_ANALYTICS_PKG`), one gremlins run each; `MUTATION.md` has the per-package numbers.
 
 ## CI jobs
 
