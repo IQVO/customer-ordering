@@ -21,9 +21,11 @@ COVERAGE_OUT       := coverage.out
 COVERAGE_PKGS      := ./internal/domain/...,./internal/application/...,./internal/analytics/...
 COVERAGE_THRESHOLD := 90
 
-# The fast mutation gate — kept in sync with the `mutation-fast` CI job. customer-ordering
-# loops gremlins over EVERY package under internal/domain/ (shared, shipto, shopper,
-# customerorder): each one holds invariants, so each one is gated. The shell glob below
+# The fast mutation gate — the `mutation-fast` CI job runs exactly this target, so this
+# list is the single source of truth. customer-ordering loops gremlins over EVERY package
+# under internal/domain/ (customerorder, notice, shared, shipto, shopper; the class-A
+# aggregates of PBT.md "Model-based coverage" are customerorder, shopper and notice):
+# each one holds invariants, so each one is gated. The shell glob below
 # means a new domain package is gated the moment it exists.
 # Thresholds/workers/timeout live in .gremlins.yaml so both use identical settings.
 MUTATION_FAST_PKG  := ./internal/domain/*/

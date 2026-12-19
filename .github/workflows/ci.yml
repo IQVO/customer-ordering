@@ -177,9 +177,10 @@ jobs:
 
   # Fast, BLOCKING mutation gate: runs on every push/PR so a drop in test
   # quality (tests that execute but stop asserting) is caught immediately.
-  # It loops gremlins over EVERY package under internal/domain/ (shared,
-  # shipto, shopper, customerorder), one package at a time, exactly as
-  # `make mutation` does. Thresholds/workers/timeout come from .gremlins.yaml,
+  # It runs `make mutation`, the single list: gremlins over EVERY package
+  # under internal/domain/ (customerorder, notice, shared, shipto, shopper:
+  # the class-A aggregates of PBT.md "Model-based coverage" plus the value
+  # objects) and internal/analytics/report, one package at a time. Thresholds/workers/timeout come from .gremlins.yaml,
   # so this job, the scheduled `mutation` job below and `make mutation` all
   # agree. The exhaustive run stays in the `mutation` job.
   # ============================================================
@@ -195,12 +196,12 @@ jobs:
           go-version-file: go.mod
       - name: Install gremlins
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
-      - name: Mutation testing (every domain package)
+      - name: Mutation testing (every domain package + the analytics rules)
+        # ulimit caps a runaway mutant (a negated loop guard that appends without
+        # bound) so it is KILLED instead of exhausting the runner VM.
         run: |
-          for pkg in ./internal/domain/*/; do
-            echo "== gremlins unleash ${pkg%/}"
-            gremlins unleash "${pkg%/}" || exit 1
-          done
+          ulimit -v 4000000
+          make mutation
 
   mutation:
     runs-on: ubuntu-latest
