@@ -74,6 +74,8 @@
 - **Domain: `CancelOrder` and `CancelUnkeepableGroup` do not validate `now`.** Every other command refuses the zero time; these two take the caller's clock, and with a zero `now` they produce an aggregate whose snapshot `Restore` refuses (`cancelRequestedAt`/`cancelledAt` zero). Unreachable today: both callers pass `Consumer.now()`/`CancelOrder.now()` from the clock port. `TestCustomerOrderCommandsProp` therefore draws a non-zero instant for these two commands.
 - **Domain: a repeated lock on a group with a cancellation requested bumps the version.** `MarkInFulfillment` on a `CANCELLATION_REQUESTED` group records the assignment but leaves the state (A3); replaying it changes nothing but increments `version` each time. Replays of a consumed event are absorbed by the inbox claim, so only a direct repeat would show it. The idempotency check of the model test allows exactly this one version bump.
 
+- cloudevents.Decode tolerates member order and numbers beyond float64 inside `data` (harness-template decision 0003): the SDK failed the envelope, dropped the members after `data` or cut `data` short, so a valid event was rejected as not-a-CloudEvent. `cloudevents_order_test.go` pins it.
+
 ## Model-based coverage
 
 Every package under `internal/domain/*`, the analytics rules and the main use-case service, by the
