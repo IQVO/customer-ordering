@@ -130,7 +130,9 @@ and up to 20 saved addresses (`ShipTo`). No events (the model lists none).
 - **A7** Consumers: an unknown order, `ErrStatusRegression`, `ErrIllegalTransition`
   and an unknown group are recorded in the inbox and skipped ("a status-regressing
   event is recorded and skipped"); `ErrConcurrentUpdate` is retried in-process up to
-  five times and then fails the message (dead-letter); other errors fail the message.
+  five times and then fails the message (dead-letter); a payload the use case
+  refuses (`ErrValidation`) is poison like an undecodable one: dead-lettered at once,
+  never retried; other errors fail the message.
 - **A8** `UpdateGroupPromise` applies to a group in `PROMISED`, `LOCKED` or `SHIPPED`
   when `revisionNo` is greater than the stored one; an older or equal revision is a
   no-op, a group in another state is skipped. It never changes the order status.
