@@ -52,12 +52,25 @@ func FuzzAnalyticsConsumerEventData(f *testing.F) {
 		if len(proj.events) > 1 || len(proj.events) == 1 && len(dlq.msgs) != 0 {
 			t.Fatalf("%d projected and %d dead-lettered for one message", len(proj.events), len(dlq.msgs))
 		}
+		wire := wireSubject(t, subject)
 		for _, e := range proj.events {
-			if e.Validate() != nil || e.OrderID != subject {
+			if e.Validate() != nil || e.OrderID != wire {
 				t.Fatalf("projected an invalid event %+v for subject %q", e, subject)
 			}
 		}
 	})
+}
+
+// wireSubject is the subject as the consumer receives it: json.Marshal writes invalid UTF-8 as
+// U+FFFD, so the envelope on the wire can differ from the raw fuzz string (nightly crasher
+// 545d090156b8db54: subject "\x89-1" arrives as "\ufffd-1", and so does the data's orderId).
+func wireSubject(t *testing.T, subject string) string {
+	t.Helper()
+	var wire string
+	if b, err := json.Marshal(subject); err != nil || json.Unmarshal(b, &wire) != nil {
+		t.Fatalf("subject %q does not round trip through JSON", subject)
+	}
+	return wire
 }
 
 // FuzzAnalyticsConsumerRawMessage: any bytes never panic the projector's consumer and are skipped (nil).
