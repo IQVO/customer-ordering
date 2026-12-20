@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	kafkaconsumer "github.com/claudioed/customer-ordering/internal/adapters/inbound/kafka"
-	"github.com/claudioed/customer-ordering/internal/domain/shared"
 )
 
 var fuzzedTypes = []string{
@@ -31,20 +30,18 @@ func fuzzConsumers(w *world) []*kafkaconsumer.Consumer {
 }
 
 // fuzzOutcomeOK classifies what HandleMessage may return with fakes that never fail: nil (handled or
-// skipped), poison (dead-lettered at once), or shared.ErrValidation, the one documented retryable
-// outcome. A payload that passes the adapter's required-field checks but is refused by the domain
-// (FulfillmentLocked without a nodeId, a malformed assignment id, a tracking number with padding)
-// comes back as a plain validation error, so the run loop retries it with capped backoff and
-// dead-letters it after domainMaxHandlerAttempts (bounded; PBT.md "Observations"). Any other error
-// would mean a transient failure that cannot happen with these fakes.
+// skipped) or poison (dead-lettered at once). A payload the domain refuses (FulfillmentLocked without a
+// nodeId, a malformed assignment id, a tracking number with padding) is a shared.ErrValidation, which
+// HandleMessage classifies as poison like an undecodable one; it is never returned as a plain error,
+// which the run loop would retry. Any other error would mean a transient failure that cannot happen
+// with these fakes.
 func fuzzOutcomeOK(err error) bool {
-	return err == nil || errors.Is(err, kafkaconsumer.ErrPoison) || errors.Is(err, shared.ErrValidation)
+	return err == nil || errors.Is(err, kafkaconsumer.ErrPoison)
 }
 
 // FuzzConsumersEventData drives the real use cases (in-memory store, one placed order) with a
 // well-formed CloudEvent around ANY data payload, of every consumed type: it never panics, and the
-// outcome is nil (handled or skipped) or classified as poison (dead-lettered at once), apart from the
-// documented validation outcome of fuzzOutcomeOK. The event time is fuzzed too (present or absent).
+// outcome is nil (handled or skipped) or classified as poison (dead-lettered at once). The event time is fuzzed too (present or absent).
 func FuzzConsumersEventData(f *testing.F) {
 	f.Add(uint8(0), []byte(`{"promiseId":"p-1","orderId":"order-1","reason":"x","detectedAt":"2026-10-23T10:00:00Z"}`), true)
 	f.Add(uint8(1), []byte(`{"promiseId":"p-1","orderId":"order-1","revisionNo":2,"deliverByEarliest":"2026-10-25T10:00:00Z","deliverByLatest":"2026-10-26T10:00:00Z","timeZone":"America/Chicago"}`), true)

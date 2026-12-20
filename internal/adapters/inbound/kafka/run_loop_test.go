@@ -79,6 +79,34 @@ func TestRun_APoisonPayloadIsDeadLetteredWithoutTouchingTheDatabase(t *testing.T
 	}
 }
 
+// A payload that passes the adapter's required-field checks but that the use case refuses
+// (shared.ErrValidation: FulfillmentLocked without a nodeId) can never succeed: it is poison, so it is
+// dead-lettered after ONE handling attempt, not retried domainMaxHandlerAttempts times.
+func TestRun_AValidationErrorIsPoisonAndIsNotRetried(t *testing.T) {
+	w := newWorld(t)
+	consumer := w.sourcing()
+	dlq := &fakeDLQWriter{}
+	consumer.DLQ, consumer.Topic = dlq, "t"
+	bad := event("no-node", kafkaconsumer.TypeFulfillmentLocked, map[string]any{"assignmentId": "as-1", "orderId": orderID, "groupNo": 1})
+	if err := consumer.HandleMessage(context.Background(), bad); !errors.Is(err, kafkaconsumer.ErrPoison) {
+		t.Fatalf("HandleMessage = %v, want poison", err)
+	}
+	before := w.uow.count()
+	reader := newFakeReader(bad)
+	if err := runUntilCommits(t, consumer, reader, 1); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run = %v", err)
+	}
+	if got := dlq.published(); len(got) != 1 {
+		t.Fatalf("dead letters = %+v", got)
+	}
+	if n := w.uow.count() - before; n != 1 {
+		t.Fatalf("the message was handled %d times, want exactly 1 (no retry of a deterministic failure)", n)
+	}
+	if w.claimed(t, "no-node") {
+		t.Fatal("a refused message leaves no inbox claim")
+	}
+}
+
 func TestClose_ReleasesReaderAndDeadLetterWriter(t *testing.T) {
 	w := newWorld(t)
 	consumer := w.sourcing()

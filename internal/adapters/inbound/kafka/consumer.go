@@ -10,6 +10,7 @@ import (
 	kafkago "github.com/segmentio/kafka-go"
 
 	"github.com/claudioed/customer-ordering/internal/adapters/kafka/cloudevents"
+	"github.com/claudioed/customer-ordering/internal/domain/shared"
 )
 
 // errBadPayload marks a CloudEvent whose `data` cannot be decoded: a
@@ -112,7 +113,10 @@ func (c *Consumer) HandleMessage(ctx context.Context, value []byte) error {
 		return nil
 	}
 	err = handle(ctx, e)
-	if !errors.Is(err, errBadPayload) {
+	// A payload the use case refuses (shared.ErrValidation: a missing node id, an id outside the
+	// alphabet, a padded tracking number) is as deterministic as one that cannot be decoded:
+	// retrying the same bytes cannot succeed, so it is poison too (ADR 0002 A7).
+	if !errors.Is(err, errBadPayload) && !errors.Is(err, shared.ErrValidation) {
 		return err
 	}
 	if c.DeadLetterInvalid && c.DLQ != nil {
