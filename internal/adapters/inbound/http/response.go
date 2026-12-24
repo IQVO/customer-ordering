@@ -8,8 +8,12 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/usecases"
 )
+
+// promiseRetryAfter is the Retry-After (seconds) of a 503 delivery-promise-unavailable.
+const promiseRetryAfter = "5"
 
 // maxBodyBytes bounds a request body; every body here is a few KiB.
 const maxBodyBytes = 64 << 10
@@ -44,7 +48,7 @@ func decodeJSON(r *http.Request, dest any) error {
 	if err := dec.Decode(dest); err != nil {
 		return fmt.Errorf("%w: %w", errMalformedRequest, err)
 	}
-	if dec.More() {
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return fmt.Errorf("%w: trailing data after the JSON body", errMalformedRequest)
 	}
 	return nil
@@ -56,9 +60,13 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	e := entryFor(err)
 	p := e.p
 	markReplay(w, e.replay)
+	if errors.Is(err, ports.ErrPromiseUnavailable) {
+		// The shopper retries with the same Idempotency-Key (ADR 0019, 0020).
+		w.Header().Set("Retry-After", promiseRetryAfter)
+	}
 	detail := err.Error()
 	if p == internalProblem {
-		slog.ErrorContext(r.Context(), "request failed", "error", sanitizeLog(err.Error()), "method", r.Method, "path", sanitizeLog(r.URL.Path))
+		slog.ErrorContext(r.Context(), "request failed", "error", sanitizeLog(err.Error()), "method", logReplacer.Replace(r.Method), "path", sanitizeLog(r.URL.Path))
 		detail = "an unexpected error occurred"
 	}
 	body := problemBody(r, p, detail)

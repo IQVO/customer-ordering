@@ -128,7 +128,7 @@ func TestRefusalsAreTyped(t *testing.T) {
 		{"group spans nodes", 422, problem("group-spans-nodes"), ports.ErrPromiseGroupSpansNodes},
 		{"server error", 500, `oops`, ports.ErrPromiseUnavailable},
 		{"bad gateway", 502, ``, ports.ErrPromiseUnavailable},
-		{"unexpected 400", 400, problem("malformed-request"), ports.ErrPromiseUnavailable},
+		{"unexpected 400 is a contract error, not an outage", 400, problem("malformed-request"), ports.ErrPromiseContract},
 	} {
 		g, _ := serve(t, c.status, "application/problem+json", c.body)
 		if err := g.ConfirmPromise(context.Background(), "p", "o", 1); !errors.Is(err, c.want) {

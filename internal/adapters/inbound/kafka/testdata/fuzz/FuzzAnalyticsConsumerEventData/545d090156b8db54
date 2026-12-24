@@ -1,0 +1,5 @@
+go test fuzz v1
+byte('Z')
+[]byte("{\"orderId\":\"\x9b-1\",\"fAmilY\":\"0\",\"notiCeKeY\":\"0\",\"deCidedAt\":\"0000-01-01T0:00:00Z\"}")
+string("\x89-1")
+bool(false)

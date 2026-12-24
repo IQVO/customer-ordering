@@ -69,6 +69,14 @@ spec:
             - name: DELIVERY_PROMISE_TIMEOUT
               value: {{ .Values.config.deliveryPromiseTimeout | quote }}
             {{- end }}
+            {{- if ne (toString .Values.config.deliveryPromiseBudget) "" }}
+            - name: DELIVERY_PROMISE_BUDGET
+              value: {{ .Values.config.deliveryPromiseBudget | quote }}
+            {{- end }}
+            {{- if ne (toString .Values.config.deliveryPromiseRetries) "" }}
+            - name: DELIVERY_PROMISE_RETRIES
+              value: {{ .Values.config.deliveryPromiseRetries | quote }}
+            {{- end }}
             # The three consumers always run. The group ids come from values,
             # never a literal and never the pod name, and are mandatory (the
             # chart refuses an empty one): a stable id is what makes a

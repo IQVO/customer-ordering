@@ -78,7 +78,7 @@ Source: `internal/application/usecases/checkout.go`, `shopper.go`,
 flowchart TB
     subgraph PR["delivery-promise events"]
       DE1["delivery-promise:<br/>PromiseRevised"]:::event
-      DE2["delivery-promise:<br/>PromiseAtRisk, Kept, Broken"]:::event
+      DE2["delivery-promise:<br/>PromiseAtRisk, RiskCleared, Kept, Broken"]:::event
     end
     subgraph SO["order-sourcing events"]
       SE1["order-sourcing:<br/>FulfillmentLocked"]:::event
@@ -182,9 +182,9 @@ Source: `internal/application/usecases/cancel.go`,
 
 | # | Hotspot | Source |
 | --- | --- | --- |
-| H1 | If delivery-promise is slow or down the checkout answers `503 delivery-promise-unavailable` after `DELIVERY_PROMISE_TIMEOUT`; there is no fallback promise and the caller must retry with the same `Idempotency-Key`. | `deliverypromise/gateway.go`, `http/errors.go` |
+| H1 | If delivery-promise is slow or down the gateway retries a transport error, a timeout and a 429/502/503/504 (`DELIVERY_PROMISE_RETRIES`, default 2, same `Idempotency-Key`) inside a checkout-wide `DELIVERY_PROMISE_BUDGET` (default 10 s); past it the checkout answers `503 delivery-promise-unavailable` with `Retry-After`. Remains: there is no fallback promise, by decision (ADR 0020), so the caller must retry with the same `Idempotency-Key`. | `deliverypromise/retry.go`, `usecases/checkout_budget.go`, `http/errors.go`, ADR 0020 |
 | H2 | A confirm that fails after earlier groups were confirmed triggers compensating `CancelPromise` calls. One that fails is logged (`compensating cancel of a confirmed promise failed; the hold stays at delivery-promise`) and written to the `compensation_cancels` queue; the compensation worker retries it until delivery-promise releases the hold or refuses it as not cancellable, and a row that reaches `COMPENSATION_MAX_ATTEMPTS` is left for an operator to re-arm. The hold can still outlive the checkout when the enqueue itself fails, when a row reaches the cap, or when the order cannot be stored after every confirm succeeded (nothing is queued then). When the failed confirm's own answer is unknown its group is cancelled too. | `usecases/checkout.go` (`compensate`, `enqueueFailedCancels`), `outbound/compensation/worker.go`, migration `0005_compensation_cancels`, ADR 0002 A14 and its addendum |
 | H3 | Producers key by their own ids, so a delivery or outcome can arrive before `FulfillmentShipped`; the code stores and replays it, an unknown order is skipped, not retried. | `consume_tracking.go`, ADR 0002 A7 |
 | H4 | `ErrCancelAfterLock` is advisory: a lock this service has not consumed yet cannot be seen, and order-sourcing's answer decides. | `customerorder/cancel.go` |
 | H5 | If publishing to a `.dlq` topic fails, the consumer keeps retrying and the partition is blocked. | [Runbook](/docs/operations/runbook#consumers-and-the-dlq) |
-| H6 | Resolved: the `apis/asyncapi.yaml` description counted the consumed events wrong more than once ("Fifteen events" while listing seventeen, "Eighteen" while listing nineteen, "Twenty" while listing twenty-one). It now says twenty-one, matching the 21 messages of its `receive` operations and the 21 handlers in `kafka/handlers.go`. | `apis/asyncapi.yaml` info description, `kafka/handlers.go` |
+| H6 | Resolved: the `apis/asyncapi.yaml` description counted the consumed events wrong more than once ("Fifteen events" while listing seventeen, "Eighteen" while listing nineteen, "Twenty" while listing twenty-one). It now says twenty-two, matching the 22 messages of its `receive` operations and the 22 handlers in `kafka/handlers.go` and `kafka/handlers_promise.go`. | `apis/asyncapi.yaml` info description, `kafka/handlers.go` |

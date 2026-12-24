@@ -18,9 +18,16 @@ const meterName = "github.com/claudioed/customer-ordering"
 // fleet's standard metrics convention): every checkout attempt, by outcome.
 const ordersPlacedName = "ordering.orders.placed"
 
+// The delivery-promise resilience counters (ADR 0020).
 const (
-	outcomeKey = attribute.Key("outcome")
-	reasonKey  = attribute.Key("reason")
+	promiseRetriesName         = "ordering.delivery_promise.retries"
+	promiseBudgetExhaustedName = "ordering.delivery_promise.budget_exhausted"
+)
+
+const (
+	operationKey = attribute.Key("operation")
+	outcomeKey   = attribute.Key("outcome")
+	reasonKey    = attribute.Key("reason")
 
 	outcomePlaced   = "placed"
 	outcomeRejected = "rejected"
@@ -30,7 +37,9 @@ const (
 // Until Setup installs a real provider the global one is a no-op, so recording
 // is cheap and safe in tests and local runs.
 type OrderMetrics struct {
-	counter metric.Int64Counter
+	counter   metric.Int64Counter
+	retries   metric.Int64Counter
+	exhausted metric.Int64Counter
 }
 
 var _ ports.OrderMetrics = (*OrderMetrics)(nil)
@@ -50,7 +59,34 @@ func NewOrderMetrics() (*OrderMetrics, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &OrderMetrics{counter: counter}, nil
+	retries, err := otel.Meter(meterName).Int64Counter(
+		promiseRetriesName,
+		metric.WithDescription("Retries the delivery-promise gateway made inside a checkout (quote, make or confirm), by operation and reason "+
+			"(timeout, transport, http-429, http-502, http-503, http-504). A rising rate means delivery-promise is slow or flapping (ADR 0020)."),
+		metric.WithUnit("{retry}"),
+	)
+	if err != nil {
+		return nil, err
+	}
+	exhausted, err := otel.Meter(meterName).Int64Counter(
+		promiseBudgetExhaustedName,
+		metric.WithDescription("Checkouts whose delivery-promise budget (DELIVERY_PROMISE_BUDGET) ran out; each one answered 503 delivery-promise-unavailable with Retry-After (ADR 0020)."),
+		metric.WithUnit("{checkout}"),
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &OrderMetrics{counter: counter, retries: retries, exhausted: exhausted}, nil
+}
+
+// PromiseRetried counts one retry of a delivery-promise call (the gateway's Observer).
+func (m *OrderMetrics) PromiseRetried(ctx context.Context, operation, reason string) {
+	m.retries.Add(ctx, 1, metric.WithAttributes(operationKey.String(operation), reasonKey.String(reason)))
+}
+
+// PromiseBudgetExhausted counts a checkout that spent its delivery-promise budget.
+func (m *OrderMetrics) PromiseBudgetExhausted(ctx context.Context) {
+	m.exhausted.Add(ctx, 1)
 }
 
 // OrderPlaced counts an order that was placed.

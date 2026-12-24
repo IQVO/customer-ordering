@@ -22,7 +22,7 @@ event-fed local read model; every consumer is idempotent on the CloudEvents id
 | shopper / storefront | in (REST) | OHS | `POST /checkout`, `GET /orders/{id}`, `GET /orders/{id}/tracking`, `POST /orders/{id}/cancellations`, `POST /shoppers` |
 | shipping-and-tracking | in (REST) | Customer/Supplier | `GET /orders/{id}/ship-to` (restricted; the only PII exit - a pickup order answers `{destinationKind, pickupPointId}` with no address at all, ADR 0016) |
 | delivery-promise | out (REST) | Customer/Supplier | QuoteDeliveryOffers `POST /delivery-quotes`, MakePromise `POST /promises`, ConfirmPromise `POST /promises/{promiseId}/confirmations` (E7), CancelPromise `POST /promises/{promiseId}/cancellations` (compensation of a failed checkout, A14) |
-| delivery-promise | in (events) | Customer/Supplier | PromiseAtRisk, PromiseRevised, PromiseKept, PromiseBroken, PromiseUnkeepable (E9) |
+| delivery-promise | in (events) | Customer/Supplier | PromiseAtRisk, PromiseRevised, PromiseKept, PromiseBroken, PromiseUnkeepable (E9), PromiseRiskCleared (ADR 0021) |
 | order-sourcing | in (events) | Conformist | FulfillmentLocked, FulfillmentShipped, FulfillmentUnsourceable, FulfillmentCancelled, FulfillmentCancelRefused (E11) |
 | shipping-and-tracking | in (events) | Conformist | LabelIssued, LabelVoided (E16), PackageScanned, PackageDelivered, PackageExceptionRaised, PackageLost, PackageReturned (A19), PackageEtaWindowAssigned (ADR 0014), PackageReadyForCollection and PackageCollected (ADR 0016) |
 | order-sourcing, delivery-promise | out (events) | published language | CustomerOrderPlaced, CustomerOrderCancelled |
@@ -46,6 +46,7 @@ Topics: `retailnetwork.delivery-promise.events`, `retailnetwork.order-sourcing.e
 | `...promise.PromiseRevised` | `UpdateGroupPromise` (window, shipBy, node, revisionNo) |
 | `...promise.PromiseKept` / `PromiseBroken` | tracking: `promiseVerdict`, `lateByMinutes` |
 | `...promise.PromiseUnkeepable` | policy `CancelOnUnfulfillable` (A5): `CancelUnkeepableGroup`, publishes `CustomerOrderCancelled` |
+| `...promise.PromiseRiskCleared` | tracking: clears `atRiskReason` of the group with that promiseId unless a newer `PromiseAtRisk` was applied (ADR 0021) |
 | `com.retailnetwork.logistics.shipping-and-tracking.label.LabelIssued` | tracking package row (carrier, state LABELLED), linked by `assignmentId` |
 | `...label.LabelVoided` | tracking package state `VOIDED` |
 | `...journey.PackageScanned` | tracking package: last scan node/time, journey state (older scans never overwrite newer ones) |

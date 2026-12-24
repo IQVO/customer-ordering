@@ -84,7 +84,7 @@ To turn a shopper's cart into a customer order. The context:
 | Shopper, storefront-bff | `GetOrder`, `GetOrderTracking`, `ListOrdersByShopper`, `GetShopper`, `FindShopperByEmail` | Query | REST `GET /orders/{orderId}`, `/tracking`, `GET /orders?shopperId=`, `GET /shoppers/{shopperId}`, `GET /shoppers?email=` | Open Host |
 | `shipping-and-tracking` | `GetShipTo` | Query | REST `GET /orders/{orderId}/ship-to` (restricted) | Customer/Supplier (we are the Supplier) |
 | AI agents, `warehouse-ops-agent` | `get_order`, `get_order_tracking`, `get_ship_to` | Query | MCP `/mcp`; A2A skills `get_order`, `get_order_tracking` | read-only |
-| `delivery-promise` | `PromiseAtRisk`, `PromiseRevised`, `PromiseKept`, `PromiseBroken`, `PromiseUnkeepable` | Event | Kafka `retailnetwork.delivery-promise.events` | Customer/Supplier |
+| `delivery-promise` | `PromiseAtRisk`, `PromiseRevised`, `PromiseKept`, `PromiseBroken`, `PromiseUnkeepable`, `PromiseRiskCleared` | Event | Kafka `retailnetwork.delivery-promise.events` | Customer/Supplier |
 | `order-sourcing` | `FulfillmentLocked`, `FulfillmentShipped`, `FulfillmentUnsourceable`, `FulfillmentCancelled`, `FulfillmentCancelRefused` | Event | Kafka `retailnetwork.order-sourcing.events` | Conformist |
 | `shipping-and-tracking` | `LabelIssued`, `LabelVoided`, `PackageScanned`, `PackageDelivered`, `PackageExceptionRaised`, `PackageLost`, `PackageReturned`, `PackageEtaWindowAssigned`, `PackageDeliveryPointFlagged`, `PackageReadyForCollection`, `PackageCollected` | Event | Kafka `retailnetwork.shipping-and-tracking.events` | Conformist |
 
@@ -129,8 +129,9 @@ Full glossary: [Ubiquitous language](/docs/ddd/ubiquitous-language). Top terms:
 
 ## Assumptions
 
-- `delivery-promise` answers within `DELIVERY_PROMISE_TIMEOUT` (default 5 s); the
-  checkout has no fallback promise and answers `503 delivery-promise-unavailable`.
+- `delivery-promise` answers within `DELIVERY_PROMISE_TIMEOUT` (default 5 s, retried twice inside
+  `DELIVERY_PROMISE_BUDGET`, default 10 s); past that the checkout has no fallback promise and
+  answers `503 delivery-promise-unavailable` (ADR 0020).
 - The outbox relay keeps lag small enough that delivery-promise sees
   `CustomerOrderPlaced` before any hold on its side lapses; the code does not
   check this.

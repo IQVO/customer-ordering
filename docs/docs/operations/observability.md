@@ -35,6 +35,8 @@ as `opentelemetry error`, so a normal info-level stream stays quiet.
 | Instrument | Type | Unit | Attributes | Source |
 | --- | --- | --- | --- | --- |
 | `ordering.orders.placed` | counter (int64) | `{order}` | `outcome` (`placed` or `rejected`), `reason` (only when rejected) | `internal/adapters/outbound/telemetry/order_metrics.go` |
+| `ordering.delivery_promise.retries` | counter (int64) | `{retry}` | `operation` (`quote`, `make`, `confirm`), `reason` (`timeout`, `transport`, `http-429`, `http-502`, `http-503`, `http-504`) | `internal/adapters/outbound/telemetry/order_metrics.go`, fed by the gateway (`deliverypromise/retry.go`) |
+| `ordering.delivery_promise.budget_exhausted` | counter (int64) | `{checkout}` | none | `internal/adapters/outbound/telemetry/order_metrics.go`, recorded by `PlaceOrder` (`checkout_budget.go`) |
 | `http.server.request.duration` | histogram | `s` | `http.method`, `http.scheme`, `http.route` (semconv v1.20 names, set by `otelchimetric`) | `otelchimetric` in the REST, MCP and A2A routers |
 | Go runtime (`runtime.Start`) | gauges and counters | various | none | `internal/adapters/outbound/telemetry/telemetry.go` |
 
@@ -49,6 +51,11 @@ as `opentelemetry error`, so a normal info-level stream stays quiet.
 `promise-capacity-exhausted` means shoppers are refused by delivery promising,
 not by their own input; rising `internal-error` means the service itself is
 failing. In Prometheus the counter appears as `ordering_orders_placed_total`.
+
+`ordering.delivery_promise.retries` counts the retries the gateway made inside a checkout (ADR 0020); a rising
+rate means delivery-promise is slow or flapping before checkouts start failing. `ordering.delivery_promise.budget_exhausted`
+counts the checkouts that spent `DELIVERY_PROMISE_BUDGET` and answered 503 (also `ordering_orders_placed_total{reason="delivery-promise-unavailable"}`).
+A 4xx that delivery-promise answers outside its contract is not an outage: it is `internal-error` and is logged.
 
 The service exports **no consumer-lag, outbox-depth or DLQ metric**: use broker
 tooling and the SQL in the [Runbook](/docs/operations/runbook#outbox-relay).

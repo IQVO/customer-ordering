@@ -21,9 +21,11 @@ COVERAGE_OUT       := coverage.out
 COVERAGE_PKGS      := ./internal/domain/...,./internal/application/...,./internal/analytics/...
 COVERAGE_THRESHOLD := 90
 
-# The fast mutation gate — kept in sync with the `mutation-fast` CI job. customer-ordering
-# loops gremlins over EVERY package under internal/domain/ (shared, shipto, shopper,
-# customerorder): each one holds invariants, so each one is gated. The shell glob below
+# The fast mutation gate — the `mutation-fast` CI job runs exactly this target, so this
+# list is the single source of truth. customer-ordering loops gremlins over EVERY package
+# under internal/domain/ (customerorder, notice, shared, shipto, shopper; the class-A
+# aggregates of PBT.md "Model-based coverage" are customerorder, shopper and notice):
+# each one holds invariants, so each one is gated. The shell glob below
 # means a new domain package is gated the moment it exists.
 # Thresholds/workers/timeout live in .gremlins.yaml so both use identical settings.
 MUTATION_FAST_PKG  := ./internal/domain/*/
@@ -56,6 +58,8 @@ help:
 	@echo "  mutation       gremlins on every internal/domain/<pkg> and internal/analytics/report in turn — the fast blocking gate"
 	@echo "  mutation-full  gremlins on $(MUTATION_FULL_PKG) — the exhaustive scheduled run"
 	@echo "  vuln           govulncheck ./... — supply-chain / stdlib CVE sensor"
+	@echo "  prop           property tests (rapid) at 1000 checks per property"
+	@echo "  fuzz-smoke     every Fuzz* target for $(FUZZTIME) each (CI prop-fuzz job; not in check)"
 	@echo ""
 	@echo "  check          FAST pre-commit bundle: fmt-check vet build lint test"
 	@echo "  check-all      check + coverage arch-test bdd — run this before pushing"
@@ -144,12 +148,23 @@ vuln:
 	@if ! command -v $(GOVULNCHECK) >/dev/null 2>&1; then \
 		echo "govulncheck is not installed (or not on PATH)."; \
 		echo "Install it with:"; \
-		echo "  go install golang.org/x/vuln/cmd/govulncheck@latest"; \
+		echo "  go install golang.org/x/vuln/cmd/govulncheck@v1.10.0"; \
 		exit 1; \
 	fi
 	$(GOVULNCHECK) ./...
 
 # The fast self-correction loop: run this after every change, before committing.
+# --- property-based and fuzz tests (harness-template v4, fleet rule property-and-fuzz-testing) ---------
+# Property tests use pgregory.net/rapid (`rapid.Check`, `rapid.T.Repeat`); fuzz tests are native Go `Fuzz*`.
+# Both already run under `make test` (rapid at its default 100 checks, fuzz targets on their committed seed
+# corpus), so these two targets only turn the volume up.
+FUZZTIME ?= 10s
+prop: ## property tests at 1000 checks per property (only the packages that import rapid)
+	GO=$(GO) ./scripts/prop.sh 1000
+
+fuzz-smoke: ## every Fuzz* target for $(FUZZTIME) each (the CI prop-fuzz job and the nightly run this)
+	GO=$(GO) ./scripts/fuzz-smoke.sh $(FUZZTIME)
+
 check: fmt-check vet build lint test
 
 # The fuller gate a human runs before pushing. Still excludes `integration`

@@ -84,7 +84,7 @@ func (u PlaceOrder) execute(ctx context.Context, in PlaceOrderInput) (_ views.Or
 	if err := u.requireShopper(ctx, in.ShopperID); err != nil {
 		return views.Order{}, false, err
 	}
-	groups, err := u.promiseGroups(ctx, in)
+	groups, err := u.promiseGroupsWithinBudget(ctx, in)
 	if errors.Is(err, ports.ErrPromiseOfferNotQuotable) {
 		return views.Order{}, false, u.requote(ctx, in)
 	}
@@ -235,11 +235,14 @@ func groupLines(in PlaceOrderInput, g CheckoutGroup) []promising.Line {
 func (u PlaceOrder) promiseGroups(ctx context.Context, in PlaceOrderInput) ([]customerorder.GroupInput, error) {
 	out := make([]customerorder.GroupInput, 0, len(in.Groups))
 	for _, g := range in.Groups {
+		if err := budgetSpent(ctx); err != nil {
+			return nil, err
+		}
 		t, err := u.Promises.MakePromise(ctx, promising.MakeRequest{
 			OrderID: string(in.OrderID), GroupNo: g.GroupNo, OfferID: g.OfferID, Lines: groupLines(in, g),
 		})
 		if err != nil {
-			return nil, err
+			return nil, unavailableOnDeadline(err)
 		}
 		out = append(out, groupInput(g, t))
 	}
@@ -247,7 +250,13 @@ func (u PlaceOrder) promiseGroups(ctx context.Context, in PlaceOrderInput) ([]cu
 		return nil, err
 	}
 	for i, g := range out {
+		if err := budgetSpent(ctx); err != nil {
+			// Nothing of group i was sent: only the groups before it are confirmed.
+			u.compensate(ctx, in.OrderID, out[:i])
+			return nil, err
+		}
 		if err := u.Promises.ConfirmPromise(ctx, g.PromiseID, string(in.OrderID), g.GroupNo); err != nil {
+			err = unavailableOnDeadline(err)
 			u.compensate(ctx, in.OrderID, out[:confirmedBefore(i, err)])
 			return nil, err
 		}
@@ -282,17 +291,17 @@ func (u PlaceOrder) compensate(ctx context.Context, orderID customerorder.ID, co
 			// PROVISIONAL one (the confirm never applied) lapses by itself, and a
 			// KEPT, BROKEN or RELEASED one is closed. Nothing is left to release.
 			u.logger().WarnContext(ctx, "compensating cancel refused by delivery-promise; nothing to release",
-				"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", g.PromiseID, "error", err.Error())
+				"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", sanitizeLog(g.PromiseID), "error", sanitizeLog(err.Error()))
 			continue
 		}
 		if err != nil {
 			failed = append(failed, compensation.Cancel{OrderID: string(orderID), GroupNo: g.GroupNo, PromiseID: g.PromiseID})
 			u.logger().ErrorContext(ctx, "compensating cancel of a confirmed promise failed; the hold stays at delivery-promise",
-				"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", g.PromiseID, "error", err.Error())
+				"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", sanitizeLog(g.PromiseID), "error", sanitizeLog(err.Error()))
 			continue
 		}
 		u.logger().InfoContext(ctx, "cancelled a confirmed promise of a failed checkout",
-			"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", g.PromiseID)
+			"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", sanitizeLog(g.PromiseID))
 	}
 	u.enqueueFailedCancels(ctx, failed)
 }
@@ -306,7 +315,7 @@ func (u PlaceOrder) enqueueFailedCancels(ctx context.Context, failed []compensat
 	}
 	if err := u.compensations().Enqueue(ctx, failed...); err != nil {
 		u.logger().ErrorContext(ctx, "enqueueing failed compensating cancels for retry failed; the holds stay at delivery-promise",
-			"cancels", len(failed), "error", err.Error())
+			"cancels", len(failed), "error", sanitizeLog(err.Error()))
 		return
 	}
 	u.logger().InfoContext(ctx, "enqueued failed compensating cancels for retry",

@@ -104,17 +104,17 @@ func run(ctx context.Context) error {
 
 	// closeAdapters (pool.Close) is deferred FIRST so it runs LAST, after the
 	// HTTP drain, the consumers and the relay have all stopped.
-	ad, closeAdapters, err := buildAdapters(ctx, rt, logger)
-	if err != nil {
-		return err
-	}
-	defer closeAdapters()
-
-	// The business counter binds to the MeterProvider telemetry.Setup installed.
+	// The business counters bind to the MeterProvider telemetry.Setup installed;
+	// the gateway reports its retries to them, so they exist before the adapters.
 	orderMetrics, err := telemetry.NewOrderMetrics()
 	if err != nil {
 		return err
 	}
+	ad, closeAdapters, err := buildAdapters(ctx, rt, logger, orderMetrics)
+	if err != nil {
+		return err
+	}
+	defer closeAdapters()
 	ad.deps.Metrics = orderMetrics
 
 	readiness := newReadiness(ad.pool.Ping, rt.brokers)
@@ -153,7 +153,7 @@ type adapters struct {
 
 // buildAdapters wires the Postgres adapters, running the embedded migrations
 // first.
-func buildAdapters(ctx context.Context, rt runtimeEnv, logger *slog.Logger) (adapters, func(), error) {
+func buildAdapters(ctx context.Context, rt runtimeEnv, logger *slog.Logger, promiseObserver deliverypromise.Observer) (adapters, func(), error) {
 	noop := func() {}
 	// The first outbound dial of an injected pod can be reset (Istio native
 	// sidecars), so migrations and the first ping retry with backoff; on
@@ -183,8 +183,10 @@ func buildAdapters(ctx context.Context, rt runtimeEnv, logger *slog.Logger) (ada
 		Orders: postgres.NewOrderRepository(pool), Shoppers: postgres.NewShopperRepository(pool), Tracking: postgres.NewTrackingRepository(pool),
 		Policies: postgres.NewPolicyRepository(pool),
 		Inbox:    postgres.NewInbox(pool), Outbox: outbox, UoW: postgres.NewUnitOfWork(pool), Compensations: ad.compensations,
-		Promises: deliverypromise.New(rt.deliveryPromiseURL, &http.Client{Timeout: rt.deliveryPromiseTimeout}),
-		Clock:    ad.clock, IDs: ad.ids, Log: logger, ConsolidationKeys: keyer,
+		Promises: deliverypromise.New(rt.deliveryPromiseURL, &http.Client{Timeout: rt.deliveryPromiseTimeout},
+			deliverypromise.WithRetries(rt.deliveryPromiseRetries), deliverypromise.WithObserver(promiseObserver)),
+		PromiseBudget: rt.deliveryPromiseBudget,
+		Clock:         ad.clock, IDs: ad.ids, Log: logger, ConsolidationKeys: keyer,
 	}
 	return ad, pool.Close, nil
 }
