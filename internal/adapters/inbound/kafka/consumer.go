@@ -9,6 +9,7 @@ import (
 	ce "github.com/cloudevents/sdk-go/v2/event"
 	kafkago "github.com/segmentio/kafka-go"
 
+	"github.com/claudioed/customer-ordering/internal/adapters/decodeerr"
 	"github.com/claudioed/customer-ordering/internal/adapters/kafka/cloudevents"
 	"github.com/claudioed/customer-ordering/internal/domain/shared"
 )
@@ -131,7 +132,7 @@ func (c *Consumer) HandleMessage(ctx context.Context, value []byte) error {
 func decodeData[T any](e ce.Event) (T, error) {
 	var v T
 	if err := e.DataAs(&v); err != nil {
-		return v, fmt.Errorf("%w: %w", errBadPayload, err)
+		return v, fmt.Errorf("%w: %w", errBadPayload, decodeerr.Describe(err))
 	}
 	return v, nil
 }

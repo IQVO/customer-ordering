@@ -79,6 +79,7 @@ func processTraced(ctx context.Context, fallbackTopic string, msg kafkago.Messag
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, err.Error())
+		return &tracedError{err: err, span: span.SpanContext()}
 	}
-	return err
+	return nil
 }

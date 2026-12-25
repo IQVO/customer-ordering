@@ -36,7 +36,7 @@ internal/
     inbound/kafka/             the three consumers, retry, dead-letter, tracing
     inbound/mcp/               MCP server and tools (read-only)
     inbound/a2a/               A2A server, Agent Card, skills (read-only)
-    inbound/requestlog/        access-log middleware shared by every router
+    httpobs/                   HTTP chain (spans, metrics, access log) shared by every router
     outbound/postgres/         pgx repositories, embedded golang-migrate SQL, outbox, inbox, idempotency store, unit of work
     outbound/kafka/            CloudEvents encoder, integration-topic writer, broker check
     outbound/outbox/           the relay (claims rows, publishes, caps attempts)

@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/claudioed/customer-ordering/internal/adapters/decodeerr"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/promising"
 	"github.com/claudioed/customer-ordering/internal/domain/shared"
@@ -48,7 +49,7 @@ func New(baseURL string, client *http.Client, opts ...Option) *Gateway {
 	if client == nil {
 		client = &http.Client{Timeout: DefaultTimeout}
 	}
-	g := &Gateway{base: strings.TrimRight(baseURL, "/"), client: client, retry: defaultRetryPolicy()}
+	g := &Gateway{base: strings.TrimRight(baseURL, "/"), client: traced(client), retry: defaultRetryPolicy()}
 	for _, o := range opts {
 		o(g)
 	}
@@ -241,7 +242,7 @@ func (g *Gateway) post(ctx context.Context, path, idempotencyKey string, body, o
 			return nil
 		}
 		if err := json.Unmarshal(payload, out); err != nil {
-			return fmt.Errorf("%w: undecodable response: %w", ports.ErrPromiseUnavailable, err)
+			return fmt.Errorf("%w: undecodable response: %w", ports.ErrPromiseUnavailable, decodeerr.Describe(err))
 		}
 		return nil
 	}

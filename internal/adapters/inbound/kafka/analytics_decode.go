@@ -6,6 +6,7 @@ import (
 
 	ce "github.com/cloudevents/sdk-go/v2/event"
 
+	"github.com/claudioed/customer-ordering/internal/adapters/decodeerr"
 	"github.com/claudioed/customer-ordering/internal/adapters/kafka/cloudevents"
 	"github.com/claudioed/customer-ordering/internal/analytics/report"
 )
@@ -55,7 +56,7 @@ type groupTier struct {
 func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 	var d analyticsData
 	if err := evt.DataAs(&d); err != nil {
-		return report.Event{}, fmt.Errorf("decode %s %s data: %w", kind, evt.ID(), err)
+		return report.Event{}, fmt.Errorf("decode %s %s data: %w", kind, evt.ID(), decodeerr.Describe(err))
 	}
 	if d.OrderID == "" || d.OrderID != evt.Subject() {
 		return report.Event{}, fmt.Errorf("%s %s: the aggregate id %q does not match the subject %q", kind, evt.ID(), d.OrderID, evt.Subject())
