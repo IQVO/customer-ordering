@@ -36,3 +36,4 @@ The *Status* column is copied from each ADR's own `## Status` section.
 | [0020](./0020-bounded-retry-and-a-checkout-budget-for-delivery-promise.md) | bounded retry and a checkout budget for delivery-promise; no fallback promise | Accepted (2026-12-13) |
 | [0021](./0021-a-cleared-promise-risk-clears-the-at-risk-signal.md) | a cleared promise risk clears the at-risk signal; the newest risk fact wins | Accepted (2026-12-13) |
 | [0022](./0022-fleet-observability-standard-v2.md) | fleet observability standard v2: client, database, producer and MCP spans; payload-free decode errors | Accepted (2026-12-25) |
+| [0023](./0023-delivery-changes-after-checkout.md) | delivery changes after checkout: a later day or a hold | Proposed (2026-12-26) |

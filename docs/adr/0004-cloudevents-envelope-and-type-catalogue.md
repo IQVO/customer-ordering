@@ -44,6 +44,9 @@ declares no analytics-only event for this context, so nothing is written to
 type: com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderPlaced stream: events
 type: com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderCancelled stream: events
 type: com.retailnetwork.commerce.customer-ordering.order.ShopperNoticeDecided stream: events
+type: com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeRequested stream: events
+type: com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeApplied stream: events
+type: com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeRefused stream: events
 ```
 
 | Event | Subject / key | Raised when | `data` |
@@ -51,6 +54,9 @@ type: com.retailnetwork.commerce.customer-ordering.order.ShopperNoticeDecided st
 | `CustomerOrderPlaced` | `orderId` | PlaceOrder is saved (state PLACED) | `{orderId, shopperId, pickupPointId?, destinationPostalPrefix, placedAt, groups[{groupNo, promiseId, tier, witnessNodeId, shipBy, deliverByEarliest, deliverByLatest, lines[{lineNo, catalogItemId, quantity}]}]}` (`pickupPointId` only on a pickup order, ADR 0016; `consolidationKey` and the group optionals as in ADRs 0012-0013) |
 | `CustomerOrderCancelled` | `orderId` | CancelOrder (shopper) or the CancelOnUnfulfillable policy is saved | `{orderId, reason, cancelledAt, groupNos[]}` |
 | `ShopperNoticeDecided` | `orderId` | A consumer use case records a fact of a notice family (ADR 0017: promise revision, ETA window, delivery-point flag, group status transition), in the same transaction | `{orderId, groupNo, family, notifier, policyVersion, noticeKey, decidedAt, fact{...}}` — `fact` carries only the family's codes, already public on the CO/DP/ST events; `noticeKey` is the consumer dedupe key |
+| `DeliveryChangeRequested` | `orderId` | Not raised yet (ADR 0023): a delivery change is requested | `{changeId, orderId, groupNo, promiseId, assignmentId, kind, notBeforeDate, trackingNumbers[]}` |
+| `DeliveryChangeApplied` | `orderId` | Not raised yet (ADR 0023): the hold was accepted | as `DeliveryChangeRequested` |
+| `DeliveryChangeRefused` | `orderId` | Not raised yet (ADR 0023): the change was refused | as `DeliveryChangeRequested`, plus `reason` |
 
 Payload rules:
 

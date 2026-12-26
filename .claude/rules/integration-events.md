@@ -61,6 +61,9 @@ All on `retailnetwork.customer-ordering.events`; `subject` and Kafka key = order
 | `com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderPlaced` | orderId |
 | `com.retailnetwork.commerce.customer-ordering.customerorder.CustomerOrderCancelled` | orderId |
 | `com.retailnetwork.commerce.customer-ordering.order.ShopperNoticeDecided` | orderId |
+| `com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeRequested` (not raised yet, ADR 0023) | orderId |
+| `com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeApplied` (not raised yet, ADR 0023) | orderId |
+| `com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeRefused` (not raised yet, ADR 0023) | orderId |
 
 ### Consumed types
 
