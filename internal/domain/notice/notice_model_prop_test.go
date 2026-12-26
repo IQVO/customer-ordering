@@ -41,8 +41,8 @@ var ntEpoch = time.Date(2026, 10, 23, 10, 0, 0, 0, time.UTC)
 
 func newNtHarness(t *rapid.T, cov *modelCoverage) *ntHarness {
 	rows := map[Family]Notifier{}
-	for _, f := range Families {
-		rows[f] = NotifierNobody
+	for _, r := range DefaultRows() {
+		rows[r.Family] = r.Notifier
 	}
 	return &ntHarness{t: t, current: Default(), m: ntModel{rows: rows}, cov: cov}
 }
@@ -56,10 +56,16 @@ func (h *ntHarness) drawRows() ([]Row, map[Family]Notifier, string) {
 		n := rapid.SampledFrom([]Notifier{NotifierMarketplace, NotifierSeller, NotifierNobody}).Draw(h.t, "notifier")
 		rows[i], want[f] = Row{Family: f, Notifier: n}, n
 	}
+	if rapid.Bool().Draw(h.t, "withoutOptional") {
+		rows = slices.DeleteFunc(rows, func(r Row) bool { return IsOptionalFamily(r.Family) })
+		delete(want, FamilyDisruptionDelay)
+	}
 	rows = rapid.Permutation(rows).Draw(h.t, "order")
 	i := rapid.IntRange(0, len(rows)-1).Draw(h.t, "row")
 	switch rapid.IntRange(0, 9).Draw(h.t, "rowsFault") {
 	case 0:
+		dropped := rapid.SampledFrom(Families[:len(Families)-1]).Draw(h.t, "dropped")
+		i = slices.IndexFunc(rows, func(r Row) bool { return r.Family == dropped })
 		return slices.Delete(rows, i, i+1), nil, "missing"
 	case 1:
 		rows[i].Family = rows[(i+1)%len(rows)].Family
@@ -132,11 +138,16 @@ func (h *ntHarness) check() {
 	if p.Version() != h.m.version || !p.PublishedAt().Equal(h.m.at) || p.PublishedAt() != h.m.at {
 		h.t.Fatalf("policy v%d at %s, the model expects v%d at %s", p.Version(), p.PublishedAt(), h.m.version, h.m.at)
 	}
-	want := make([]Row, len(Families))
-	for i, f := range Families {
-		want[i] = Row{Family: f, Notifier: h.m.rows[f]}
-		if got := p.Notifier(f); got != h.m.rows[f] {
-			h.t.Fatalf("Notifier(%s) = %s, the model expects %s", f, got, h.m.rows[f])
+	want := make([]Row, 0, len(Families))
+	for _, f := range Families {
+		n, stored := h.m.rows[f]
+		if stored {
+			want = append(want, Row{Family: f, Notifier: n})
+		} else {
+			n = NotifierNobody
+		}
+		if got := p.Notifier(f); got != n {
+			h.t.Fatalf("Notifier(%s) = %s, the model expects %s", f, got, n)
 		}
 	}
 	if got := p.Notifier("GROUP_TELEPORTED"); got != NotifierNobody {

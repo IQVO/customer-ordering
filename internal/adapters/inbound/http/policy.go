@@ -12,6 +12,9 @@ import (
 type notificationPolicyDTO struct {
 	Version int               `json:"version"`
 	Rows    []notificationRow `json:"rows"`
+	// OptionalRows holds the optional families the document carries, apart
+	// from rows so the seven-row contract of rows is unchanged (ADR 0024).
+	OptionalRows []notificationRow `json:"optionalRows,omitempty"`
 	// PublishedAt is absent on version 0, the built-in default.
 	PublishedAt *time.Time `json:"publishedAt,omitempty"`
 }
@@ -23,22 +26,29 @@ type notificationRow struct {
 }
 
 // putNotificationPolicyRequest is the body of PUT /notification-policy: the
-// whole document, one row per family (ADR 0017).
+// whole document, one row per family (ADR 0017); the optional families may be
+// omitted (ADR 0024).
 type putNotificationPolicyRequest struct {
 	Rows []notificationRow `json:"rows"`
 }
 
 func toNotificationPolicyDTO(v views.NotificationPolicy) notificationPolicyDTO {
-	rows := make([]notificationRow, len(v.Rows))
-	for i, r := range v.Rows {
-		rows[i] = notificationRow{Family: string(r.Family), Notifier: string(r.Notifier)}
+	rows := make([]notificationRow, 0, len(v.Rows))
+	var optional []notificationRow
+	for _, r := range v.Rows {
+		row := notificationRow{Family: string(r.Family), Notifier: string(r.Notifier)}
+		if notice.IsOptionalFamily(r.Family) {
+			optional = append(optional, row)
+			continue
+		}
+		rows = append(rows, row)
 	}
 	var at *time.Time
 	if !v.PublishedAt.IsZero() {
 		u := v.PublishedAt.UTC()
 		at = &u
 	}
-	return notificationPolicyDTO{Version: v.Version, Rows: rows, PublishedAt: at}
+	return notificationPolicyDTO{Version: v.Version, Rows: rows, OptionalRows: optional, PublishedAt: at}
 }
 
 func (s *Server) handleGetNotificationPolicy(w http.ResponseWriter, r *http.Request) {

@@ -110,10 +110,29 @@ func policyRollback(t *testing.T, fx Env) {
 	}
 }
 
+// A document with the optional DISRUPTION_DELAY row keeps it (ADR 0024).
+func policyOptionalRow(t *testing.T, fx Env) {
+	rows := append(policyRows(), notice.Row{Family: notice.FamilyDisruptionDelay, Notifier: notice.NotifierSeller})
+	base := currentVersion(t, fx)
+	p, err := notice.Publish(base, rows, at(60*(base+1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	savePolicy(t, fx, p)
+	got, err := fx.Policies.Current(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Snapshot(), p.Snapshot()) || got.Notifier(notice.FamilyDisruptionDelay) != notice.NotifierSeller {
+		t.Fatalf("round trip differs: %+v", got.Snapshot())
+	}
+}
+
 // testPolicies is the NotificationPolicyRepository contract (ADR 0017).
 func testPolicies(t *testing.T, fx Env) {
 	t.Run("a miss is ErrNotFound", func(t *testing.T) { policyMiss(t, fx) })
 	t.Run("save and current round trip every row", func(t *testing.T) { policyRoundTrip(t, fx) })
 	t.Run("current is the highest version and every version is kept", func(t *testing.T) { policyVersions(t, fx) })
+	t.Run("the optional disruption row is kept", func(t *testing.T) { policyOptionalRow(t, fx) })
 	t.Run("a rolled back unit stores no version", func(t *testing.T) { policyRollback(t, fx) })
 }

@@ -40,6 +40,7 @@ func TestShopperNoticeDecidedGoldens(t *testing.T) {
 		{"ShopperNoticeDecided.group-delivered", notice.FamilyGroupDelivered, notice.StatusFact("DELIVERED"), notice.NotifierMarketplace},
 		{"ShopperNoticeDecided.group-lost", notice.FamilyGroupLost, notice.StatusFact("LOST"), notice.NotifierNobody},
 		{"ShopperNoticeDecided.group-returned", notice.FamilyGroupReturned, notice.StatusFact("RETURNED"), notice.NotifierMarketplace},
+		{"ShopperNoticeDecided.disruption-delay", notice.FamilyDisruptionDelay, notice.DisruptionFact("DISRUPTION", t0.Add(time.Hour)), notice.NotifierNobody},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

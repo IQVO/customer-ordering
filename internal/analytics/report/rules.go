@@ -24,12 +24,13 @@ func SplitMinGroups() int { return 2 }
 // shipment.
 func IsSplit(groupCount int) bool { return groupCount >= SplitMinGroups() }
 
-// NoticeFamilies is the notice vocabulary of ADR 0017, in the order the ADR
-// lists it.
+// NoticeFamilies is the notice vocabulary of ADR 0017 and 0024, in the order
+// the ADRs list it.
 func NoticeFamilies() []string {
 	return []string{
 		"DELAY_EXPECTED", "ETA_WINDOW_ASSIGNED", "DELIVERY_POINT_ADVISORY",
 		"GROUP_SHIPPED", "GROUP_DELIVERED", "GROUP_LOST", "GROUP_RETURNED",
+		"DISRUPTION_DELAY",
 	}
 }
 

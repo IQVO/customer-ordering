@@ -14,7 +14,7 @@ func TestVocabulary(t *testing.T) {
 	if report.ConsolidatedTier() != "CONSOLIDATED" {
 		t.Fatalf("ConsolidatedTier = %q", report.ConsolidatedTier())
 	}
-	want := []string{"DELAY_EXPECTED", "ETA_WINDOW_ASSIGNED", "DELIVERY_POINT_ADVISORY", "GROUP_SHIPPED", "GROUP_DELIVERED", "GROUP_LOST", "GROUP_RETURNED"}
+	want := []string{"DELAY_EXPECTED", "ETA_WINDOW_ASSIGNED", "DELIVERY_POINT_ADVISORY", "GROUP_SHIPPED", "GROUP_DELIVERED", "GROUP_LOST", "GROUP_RETURNED", "DISRUPTION_DELAY"}
 	if !reflect.DeepEqual(report.NoticeFamilies(), want) {
 		t.Fatalf("NoticeFamilies = %v", report.NoticeFamilies())
 	}

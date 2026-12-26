@@ -2,6 +2,7 @@ package notice
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,7 +16,21 @@ func propRows(t *rapid.T) []Row {
 	for i, f := range Families {
 		rows[i] = Row{Family: f, Notifier: rapid.SampledFrom(propNotifiers).Draw(t, "notifier")}
 	}
+	if rapid.Bool().Draw(t, "withoutOptional") {
+		rows = slices.DeleteFunc(rows, func(r Row) bool { return IsOptionalFamily(r.Family) })
+	}
 	return rapid.Permutation(rows).Draw(t, "order")
+}
+
+// requiredIndexes lists the rows a document cannot omit.
+func requiredIndexes(rows []Row) []int {
+	out := []int{}
+	for i, r := range rows {
+		if !IsOptionalFamily(r.Family) {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 // TestPublishRestoreProp: a published policy is the next version, answers each family with the
@@ -42,7 +57,7 @@ func TestPublishRestoreProp(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(back.Snapshot(), p.Snapshot()) {
 			rt.Fatalf("Restore(Snapshot()) = %v", err)
 		}
-		drop := rapid.IntRange(0, len(rows)-1).Draw(rt, "drop")
+		drop := rapid.SampledFrom(requiredIndexes(rows)).Draw(rt, "drop")
 		if _, err := Publish(current, append(append([]Row{}, rows[:drop]...), rows[drop+1:]...), now); err == nil {
 			rt.Fatalf("a document without %s was accepted", rows[drop].Family)
 		}
@@ -65,6 +80,9 @@ func propFact(t *rapid.T) (Family, Fact) {
 		return f, EtaFact(at("start"), at("end"))
 	case FamilyDeliveryPointAdvisory:
 		return f, PointFlagFact(rapid.SampledFrom([]string{"CLOSED", "FULL"}).Draw(t, "reason"))
+	}
+	if f == FamilyDisruptionDelay {
+		return f, DisruptionFact("DISRUPTION", at("detected"))
 	}
 	return f, StatusFact(rapid.SampledFrom([]string{"SHIPPED", "DELIVERED", "LOST"}).Draw(t, "status"))
 }
