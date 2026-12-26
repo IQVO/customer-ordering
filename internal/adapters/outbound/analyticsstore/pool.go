@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/claudioed/customer-ordering/analytics"
+	"github.com/claudioed/customer-ordering/internal/adapters/outbound/pgtrace"
 )
 
 const (
@@ -53,7 +54,7 @@ func newPool(ctx context.Context, databaseURL string, conns int32, timeout strin
 	if err != nil {
 		return nil, fmt.Errorf("analyticsstore: parse dsn: %w", err)
 	}
-	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
+	cfg.ConnConfig.Tracer = pgtrace.New()
 	cfg.MaxConns = conns
 	if readOnly {
 		if cfg.ConnConfig.RuntimeParams == nil {

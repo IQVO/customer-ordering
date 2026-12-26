@@ -16,6 +16,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/domain/customerorder"
 )
@@ -231,6 +232,6 @@ func problemFromUseCase(ctx context.Context, err error, id customerorder.ID) *pr
 	if errors.Is(err, ports.ErrNotFound) {
 		return problemNotFound(fmt.Sprintf("no order exists with orderId %q", string(id)))
 	}
-	slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
+	slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(errdesc.Safe(err)))
 	return problemInternal()
 }

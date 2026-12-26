@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/readmodel"
 	"github.com/claudioed/customer-ordering/internal/domain/customerorder"
@@ -44,7 +45,7 @@ func (c Consumer) handle(ctx context.Context, m Meta, apply func(ctx context.Con
 			if !skippable(err) {
 				return struct{}{}, err
 			}
-			c.logger().InfoContext(ctx, "consumed event skipped", "eventId", sanitizeLog(m.EventID), "type", sanitizeLog(m.Type), "reason", sanitizeLog(err.Error()))
+			c.logger().InfoContext(ctx, "consumed event skipped", "eventId", sanitizeLog(m.EventID), "type", sanitizeLog(m.Type), "reason", sanitizeLog(errdesc.Safe(err)))
 		}
 		return struct{}{}, nil
 	})

@@ -9,6 +9,8 @@ import (
 
 	"github.com/exaring/otelpgx"
 
+	"github.com/claudioed/customer-ordering/internal/adapters/outbound/pgtrace"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -26,7 +28,7 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	config.ConnConfig.Tracer = otelpgx.NewTracer()
+	config.ConnConfig.Tracer = pgtrace.New()
 	config.MaxConns = MaxConns
 	config.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
 		_, err := conn.Exec(ctx, "SET statement_timeout = '"+StatementTimeout+"'")

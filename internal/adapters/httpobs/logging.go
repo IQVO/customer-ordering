@@ -51,7 +51,7 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			}
 			logger.Log(r.Context(), levelFor(status), "http request",
 				"method", logReplacer.Replace(r.Method),
-				"route", routePattern(r),
+				"route", RoutePattern(r),
 				"status", status,
 				"duration_ms", time.Since(start).Milliseconds(),
 				"bytes", ww.BytesWritten(),
@@ -72,9 +72,9 @@ func levelFor(status int) slog.Level {
 	}
 }
 
-// routePattern is the chi pattern the request matched ("/orders/{orderId}"),
+// RoutePattern is the chi pattern the request matched ("/orders/{orderId}"),
 // resolved after the handler ran.
-func routePattern(r *http.Request) string {
+func RoutePattern(r *http.Request) string {
 	if rc := chi.RouteContext(r.Context()); rc != nil {
 		if p := rc.RoutePattern(); p != "" {
 			return p

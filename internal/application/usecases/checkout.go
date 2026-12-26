@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/claudioed/customer-ordering/internal/application/compensation"
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/promising"
 	"github.com/claudioed/customer-ordering/internal/application/views"
@@ -291,13 +292,13 @@ func (u PlaceOrder) compensate(ctx context.Context, orderID customerorder.ID, co
 			// PROVISIONAL one (the confirm never applied) lapses by itself, and a
 			// KEPT, BROKEN or RELEASED one is closed. Nothing is left to release.
 			u.logger().WarnContext(ctx, "compensating cancel refused by delivery-promise; nothing to release",
-				"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", sanitizeLog(g.PromiseID), "error", sanitizeLog(err.Error()))
+				"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", sanitizeLog(g.PromiseID), "error", sanitizeLog(errdesc.Safe(err)))
 			continue
 		}
 		if err != nil {
 			failed = append(failed, compensation.Cancel{OrderID: string(orderID), GroupNo: g.GroupNo, PromiseID: g.PromiseID})
 			u.logger().ErrorContext(ctx, "compensating cancel of a confirmed promise failed; the hold stays at delivery-promise",
-				"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", sanitizeLog(g.PromiseID), "error", sanitizeLog(err.Error()))
+				"orderId", sanitizeLog(string(orderID)), "groupNo", sanitizeLog(strconv.Itoa(g.GroupNo)), "promiseId", sanitizeLog(g.PromiseID), "error", sanitizeLog(errdesc.Safe(err)))
 			continue
 		}
 		u.logger().InfoContext(ctx, "cancelled a confirmed promise of a failed checkout",
@@ -315,7 +316,7 @@ func (u PlaceOrder) enqueueFailedCancels(ctx context.Context, failed []compensat
 	}
 	if err := u.compensations().Enqueue(ctx, failed...); err != nil {
 		u.logger().ErrorContext(ctx, "enqueueing failed compensating cancels for retry failed; the holds stay at delivery-promise",
-			"cancels", len(failed), "error", sanitizeLog(err.Error()))
+			"cancels", len(failed), "error", sanitizeLog(errdesc.Safe(err)))
 		return
 	}
 	u.logger().InfoContext(ctx, "enqueued failed compensating cancels for retry",
