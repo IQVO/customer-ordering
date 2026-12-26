@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/claudioed/customer-ordering/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 )
 
 // telemetryFlushTimeout bounds the final export attempt on shutdown.
@@ -27,7 +28,7 @@ func startTelemetry(logger *slog.Logger, serviceName, serviceVersion, endpoint s
 		ctx, cancel := context.WithTimeout(context.Background(), telemetryFlushTimeout)
 		defer cancel()
 		if err := shutdown(ctx); err != nil {
-			logger.Warn("telemetry flush failed on shutdown", "error", err)
+			logger.Warn("telemetry flush failed on shutdown", "error", errdesc.Safe(err))
 		}
 	}, nil
 }

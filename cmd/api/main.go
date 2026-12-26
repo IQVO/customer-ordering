@@ -57,6 +57,7 @@ import (
 	outboxrelay "github.com/claudioed/customer-ordering/internal/adapters/outbound/outbox"
 	"github.com/claudioed/customer-ordering/internal/adapters/outbound/postgres"
 	"github.com/claudioed/customer-ordering/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/usecases"
 	"github.com/claudioed/customer-ordering/internal/bootretry"
@@ -75,7 +76,7 @@ const DefaultShutdownDrainDelay = 5 * time.Second
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("service exited with error", "error", err)
+		slog.Error("service exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
@@ -248,7 +249,7 @@ func startConsumers(ad adapters, rt runtimeEnv, logger *slog.Logger) ([]*worker,
 			defer close(w.done)
 			logger.Info("consumer running", "consumer", consumer.Name, "topic", consumer.Topic, "group_id", group, "brokers", rt.brokers)
 			if err := consumer.Run(ctx); !errors.Is(err, context.Canceled) {
-				logger.Error("consumer stopped", "consumer", consumer.Name, "error", err)
+				logger.Error("consumer stopped", "consumer", consumer.Name, "error", errdesc.Safe(err))
 			}
 		}()
 	}
@@ -274,12 +275,12 @@ func startOutboxRelay(store outboxrelay.Store, brokers []string, logger *slog.Lo
 		defer close(w.done)
 		defer func() {
 			if err := writer.Close(); err != nil {
-				logger.Error("kafka relay writer close failed", "error", err)
+				logger.Error("kafka relay writer close failed", "error", errdesc.Safe(err))
 			}
 		}()
 		logger.Info("outbox relay running", "interval", interval, "max_attempts", maxAttempts, "topic", outboundkafka.Topic)
 		if err := relay.Run(ctx); !errors.Is(err, context.Canceled) {
-			logger.Error("outbox relay stopped", "error", err)
+			logger.Error("outbox relay stopped", "error", errdesc.Safe(err))
 		}
 	}()
 	return w, stop
@@ -300,7 +301,7 @@ func startCompensationWorker(store compensationworker.Store, promises ports.Prom
 		defer close(wk.done)
 		logger.Info("compensation worker running", "interval", interval, "max_attempts", maxAttempts)
 		if err := w.Run(ctx); !errors.Is(err, context.Canceled) {
-			logger.Error("compensation worker stopped", "error", err)
+			logger.Error("compensation worker stopped", "error", errdesc.Safe(err))
 		}
 	}()
 	return wk, stop
