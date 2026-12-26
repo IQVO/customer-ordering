@@ -8,10 +8,11 @@ sidebar_position: 3
 # Observability
 
 The context follows the fleet observability standard
-([ADR 0007](/docs/adr/0007-fleet-observability-standard)): JSON logs on stdout
+([ADR 0007](/docs/adr/0007-fleet-observability-standard), extended by
+[ADR 0022](/docs/adr/0022-fleet-observability-standard-v2)): JSON logs on stdout
 with trace correlation, OTLP/gRPC traces and metrics to the Collector, and the
-trace carried across Kafka in the W3C `traceparent` header. All three binaries
-(`cmd/api`, `cmd/mcp`, `cmd/a2a`) bring telemetry up the same way
+trace carried across Kafka in the W3C `traceparent` header. All five binaries
+(`cmd/api`, `cmd/mcp`, `cmd/a2a`, `cmd/co-projector`, `cmd/co-reports`) bring telemetry up the same way
 (`cmd/*/telemetry.go`, `internal/adapters/outbound/telemetry`). Export never
 blocks: a missing Collector costs telemetry, not availability.
 
@@ -66,7 +67,11 @@ tooling and the SQL in the [Runbook](/docs/operations/runbook#outbox-relay).
 | --- | --- | --- | --- |
 | HTTP server span named after the chi route pattern | server | REST (`cmd/api`), MCP and A2A routers | `otelchi`; carries `http.route` and the status code |
 | `<topic> process` | consumer | one per handling attempt in `internal/adapters/inbound/kafka/tracing.go` | attributes `messaging.system=kafka`, `messaging.destination.name`, `messaging.operation.name=process`; parented to the trace in the message headers, a new trace when absent; an error marks the span |
-| `a2a.skill <skill>` | internal | `internal/adapters/inbound/a2a/skills.go` | attribute `a2a.skill` |
+| `a2a.skill <skill>` | internal | `internal/adapters/inbound/a2a/skills.go` | attribute `a2a.skill`; `unknown` for an unoffered skill |
+| `mcp.tool <name>` | internal | `internal/adapters/inbound/mcp/tracing.go` | one per `tools/call`; `unknown` for an unregistered tool; no error text |
+| `<topic> publish` | producer | outbox relay sink and dead-letter publish | parented to the stored (or failed consume) span |
+| HTTP client span | client | `internal/adapters/outbound/deliverypromise/tracing.go` | `otelhttp`; no query string |
+| SQL query spans | client | every pgxpool (`otelpgx`) | statement text, no parameter values; pool stats as metrics |
 
 Trace continuity across Kafka: when a use case enqueues an event, the active
 span context is injected as `traceparent`/`tracestate` into the outbox row's
@@ -79,7 +84,7 @@ extract them. The CloudEvents attributes and body are untouched.
 JSON via `log/slog` on stdout, level from `LOG_LEVEL`. Records written with a
 span-carrying context carry `trace_id` and `span_id`
 (`internal/adapters/outbound/telemetry/slogotel.go`). Every request is logged
-once by `requestlog` (skipping `/healthz` and `/readyz`):
+once by `internal/adapters/httpobs` (skipping `/healthz` and `/readyz`):
 
 | Message | Level | Fields |
 | --- | --- | --- |

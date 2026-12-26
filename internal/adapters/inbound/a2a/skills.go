@@ -16,6 +16,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/domain/customerorder"
 )
@@ -62,16 +63,26 @@ func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Even
 		return reply(ec, envelope{Skill: "", Problem: problem}, problem.summary())
 	}
 
-	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+req.Skill)
+	skill := spanSkill(req.Skill)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+skill)
 	defer span.End()
-	span.SetAttributes(attribute.String("a2a.skill", req.Skill))
+	span.SetAttributes(attribute.String("a2a.skill", skill))
 
 	dto, problem := run(ctx, deps, req)
 	if problem != nil {
-		span.SetStatus(codes.Error, problem.Detail)
+		// The title only: a detail can quote what the client sent.
+		span.SetStatus(codes.Error, problem.Title)
 		return reply(ec, envelope{Skill: req.Skill, Problem: problem}, problem.summary())
 	}
 	return reply(ec, envelope{Skill: req.Skill, Data: &dto}, dto.Summary())
+}
+
+// spanSkill bounds the client-chosen skill id before it names a span.
+func spanSkill(id string) string {
+	if id == skillGetOrder || id == skillGetOrderTracking {
+		return id
+	}
+	return "unknown"
 }
 
 // run dispatches one validated request to its skill.
@@ -221,6 +232,6 @@ func problemFromUseCase(ctx context.Context, err error, id customerorder.ID) *pr
 	if errors.Is(err, ports.ErrNotFound) {
 		return problemNotFound(fmt.Sprintf("no order exists with orderId %q", string(id)))
 	}
-	slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
+	slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(errdesc.Safe(err)))
 	return problemInternal()
 }

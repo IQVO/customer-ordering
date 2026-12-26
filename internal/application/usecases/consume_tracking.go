@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/readmodel"
 	"github.com/claudioed/customer-ordering/internal/domain/customerorder"
@@ -184,7 +185,7 @@ func (c Consumer) eachGroup(ctx context.Context, targets []groupTarget, apply fu
 			return err
 		}
 		c.logger().InfoContext(ctx, "consumed event skipped for one group of a shared package",
-			"orderId", sanitizeLog(t.orderID), "groupNo", sanitizeLog(strconv.Itoa(t.groupNo)), "reason", sanitizeLog(err.Error()))
+			"orderId", sanitizeLog(t.orderID), "groupNo", sanitizeLog(strconv.Itoa(t.groupNo)), "reason", sanitizeLog(errdesc.Safe(err)))
 	}
 	return nil
 }

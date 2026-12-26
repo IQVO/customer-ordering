@@ -67,6 +67,10 @@ func forbiddenAnalyticsImports(filename string, src any) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		// errdesc is a stdlib-only leaf that only describes errors for telemetry.
+		if strings.HasSuffix(path, "/internal/application/errdesc") {
+			continue
+		}
 		for _, suffix := range forbiddenAnalyticsImportSuffixes() {
 			if strings.HasSuffix(path, suffix) || strings.Contains(path, suffix+"/") {
 				out = append(out, filename+" imports "+path)

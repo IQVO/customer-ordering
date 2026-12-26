@@ -220,7 +220,10 @@ func (s Sink) Send(ctx context.Context, msgs ...outbox.Message) error {
 	for i, m := range msgs {
 		out[i] = kafkago.Message{Topic: m.Topic, Key: m.Key, Value: m.Value, Headers: Headers(m.Headers)}
 	}
-	if err := s.W.WriteMessages(ctx, out...); err != nil {
+	end := startPublish(ctx, out)
+	err := s.W.WriteMessages(ctx, out...)
+	end(err)
+	if err != nil {
 		return fmt.Errorf("write %d messages to kafka: %w", len(out), err)
 	}
 	return nil

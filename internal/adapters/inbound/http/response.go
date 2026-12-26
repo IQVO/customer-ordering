@@ -8,6 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/claudioed/customer-ordering/internal/adapters/httpobs"
+
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/usecases"
 )
@@ -66,7 +69,7 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	detail := err.Error()
 	if p == internalProblem {
-		slog.ErrorContext(r.Context(), "request failed", "error", sanitizeLog(err.Error()), "method", logReplacer.Replace(r.Method), "path", sanitizeLog(r.URL.Path))
+		slog.ErrorContext(r.Context(), "request failed", "error", sanitizeLog(errdesc.Safe(err)), "method", logReplacer.Replace(r.Method), "route", httpobs.RoutePattern(r))
 		detail = "an unexpected error occurred"
 	}
 	body := problemBody(r, p, detail)
