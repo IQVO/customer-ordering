@@ -173,6 +173,9 @@ func payloadFor(ev shared.Event) (any, error) {
 			},
 		}, nil
 	}
+	if data, ok := deliveryChangePayload(ev); ok {
+		return data, nil
+	}
 	return nil, fmt.Errorf("kafka encoder: %T is not a published event", ev)
 }
 
