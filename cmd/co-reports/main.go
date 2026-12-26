@@ -31,6 +31,7 @@ import (
 	"github.com/claudioed/customer-ordering/internal/adapters/inbound/reportshttp"
 	"github.com/claudioed/customer-ordering/internal/adapters/outbound/analyticsstore"
 	"github.com/claudioed/customer-ordering/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/bootretry"
 )
 
@@ -71,7 +72,7 @@ func main() {
 	err := run(ctx, os.Getenv)
 	stop()
 	if err != nil {
-		slog.Error("co-reports exited with error", "error", err)
+		slog.Error("co-reports exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }

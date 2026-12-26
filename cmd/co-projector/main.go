@@ -45,6 +45,7 @@ import (
 	inboundkafka "github.com/claudioed/customer-ordering/internal/adapters/inbound/kafka"
 	"github.com/claudioed/customer-ordering/internal/adapters/outbound/analyticsstore"
 	"github.com/claudioed/customer-ordering/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/bootretry"
 )
 
@@ -106,7 +107,7 @@ func main() {
 	err := run(ctx, os.Getenv)
 	stop()
 	if err != nil {
-		slog.Error("co-projector exited with error", "error", err)
+		slog.Error("co-projector exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
@@ -138,7 +139,7 @@ func run(ctx context.Context, env func(string) string) error {
 		cfg.group, analyticsstore.NewProjection(pool), logger)
 	defer func() {
 		if err := consumer.Close(); err != nil {
-			logger.Error("closing the analytics consumer failed", "error", err)
+			logger.Error("closing the analytics consumer failed", "error", errdesc.Safe(err))
 		}
 	}()
 	logger.Info("co-projector starting", "version", env("SERVICE_VERSION"), "environment", env("ENVIRONMENT"),
@@ -190,7 +191,7 @@ func drainConsumer(deadline context.Context, consumerDone <-chan error, shutdown
 	select {
 	case err := <-consumerDone:
 		if err != nil && !errors.Is(err, context.Canceled) {
-			logger.Warn("analytics consumer failed during shutdown", "error", err)
+			logger.Warn("analytics consumer failed during shutdown", "error", errdesc.Safe(err))
 			return errors.Join(shutdownErr, err)
 		}
 	case <-deadline.Done():
