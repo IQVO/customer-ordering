@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/claudioed/customer-ordering/internal/application/errdesc"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 )
 
@@ -49,6 +50,6 @@ func mapError(ctx context.Context, err error) error {
 	if slug, ok := slugFor(err); ok {
 		return toolError(slug, err.Error())
 	}
-	slog.ErrorContext(ctx, "mcp tool failed with an unexpected error", "error", logReplacer.Replace(err.Error()))
+	slog.ErrorContext(ctx, "mcp tool failed with an unexpected error", "error", logReplacer.Replace(errdesc.Safe(err)))
 	return toolError("internal-error", "an unexpected internal error occurred")
 }

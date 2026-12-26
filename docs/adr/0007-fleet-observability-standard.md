@@ -51,7 +51,7 @@ Tier 1 (identical in every repo) and Tier 2 (this context's business metric):
    request line carries `method`, `route` (the chi pattern, never the raw path,
    which holds ids), `status`, `duration_ms`, `bytes` and `request_id`; 5xx is
    ERROR, 4xx WARN, the rest INFO; `/healthz` and `/readyz` are not logged.
-   `RequestLogger` lives in `internal/adapters/inbound/requestlog`, not in the
+   `RequestLogger` lives in `internal/adapters/httpobs` (ADR 0022), not in the
    REST adapter, because `cmd/mcp` may not import the REST adapter
    (`TestMCPServerIsReadOnly`) and both routers must log identically.
 4. **Traces over Kafka.** `OutboxRepo.Append` stamps `traceparent`/`tracestate`

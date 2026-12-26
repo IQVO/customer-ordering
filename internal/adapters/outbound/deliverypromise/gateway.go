@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/claudioed/customer-ordering/internal/adapters/decodeerr"
 	"github.com/claudioed/customer-ordering/internal/application/ports"
 	"github.com/claudioed/customer-ordering/internal/application/promising"
 	"github.com/claudioed/customer-ordering/internal/domain/shared"
@@ -48,7 +49,7 @@ func New(baseURL string, client *http.Client, opts ...Option) *Gateway {
 	if client == nil {
 		client = &http.Client{Timeout: DefaultTimeout}
 	}
-	g := &Gateway{base: strings.TrimRight(baseURL, "/"), client: client, retry: defaultRetryPolicy()}
+	g := &Gateway{base: strings.TrimRight(baseURL, "/"), client: traced(client), retry: defaultRetryPolicy()}
 	for _, o := range opts {
 		o(g)
 	}
@@ -241,7 +242,7 @@ func (g *Gateway) post(ctx context.Context, path, idempotencyKey string, body, o
 			return nil
 		}
 		if err := json.Unmarshal(payload, out); err != nil {
-			return fmt.Errorf("%w: undecodable response: %w", ports.ErrPromiseUnavailable, err)
+			return fmt.Errorf("%w: undecodable response: %w", ports.ErrPromiseUnavailable, decodeerr.Describe(err))
 		}
 		return nil
 	}
@@ -266,16 +267,46 @@ func mapRefusal(status int, payload []byte) error {
 	}
 	switch {
 	case status == http.StatusConflict && slug == "promise-capacity-exhausted":
-		return fmt.Errorf("%w: %s", ports.ErrPromiseCapacityExhausted, detail)
+		return refused(ports.ErrPromiseCapacityExhausted, "", detail)
 	case status == http.StatusConflict && slug == "book-closed":
-		return fmt.Errorf("%w: %s", ports.ErrPromiseBookClosed, detail)
+		return refused(ports.ErrPromiseBookClosed, "", detail)
 	case status == http.StatusUnprocessableEntity && slug == "group-spans-nodes":
-		return fmt.Errorf("%w: %s", ports.ErrPromiseGroupSpansNodes, detail)
+		return refused(ports.ErrPromiseGroupSpansNodes, "", detail)
 	case status == http.StatusNotFound || status == http.StatusConflict || status == http.StatusUnprocessableEntity:
-		return fmt.Errorf("%w: %d %s", ports.ErrPromiseOfferNotQuotable, status, detail)
+		return refused(ports.ErrPromiseOfferNotQuotable, strconv.Itoa(status), detail)
 	}
 	if status >= 400 && status < 500 && status != http.StatusTooManyRequests {
-		return fmt.Errorf("%w: status %d %s", ports.ErrPromiseContract, status, detail)
+		return refused(ports.ErrPromiseContract, "status "+strconv.Itoa(status), detail)
 	}
 	return fmt.Errorf("%w: status %d", ports.ErrPromiseUnavailable, status)
 }
+
+// refusal is a non-2xx answer. detail is delivery-promise's own problem text,
+// which may quote what was sent: it reaches the client through Error(), but
+// logs and spans describe the error with Redacted().
+type refusal struct {
+	kind           error
+	status, detail string
+}
+
+func refused(kind error, status, detail string) error {
+	return &refusal{kind: kind, status: status, detail: detail}
+}
+
+func (r *refusal) Error() string {
+	text := r.Redacted() + ": " + r.detail
+	if r.status != "" {
+		text = r.Redacted() + " " + r.detail
+	}
+	return text
+}
+
+// Redacted is Error() without the upstream text.
+func (r *refusal) Redacted() string {
+	if r.status == "" {
+		return r.kind.Error()
+	}
+	return r.kind.Error() + ": " + r.status
+}
+
+func (r *refusal) Unwrap() error { return r.kind }
