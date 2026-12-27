@@ -119,6 +119,7 @@ the first write (`AllowAutoTopicCreation` in `internal/adapters/outbound/kafka/w
 | consumed | `retailnetwork.delivery-promise.events` | `DELIVERY_PROMISE_CONSUMER_GROUP` (`customer-ordering-delivery-promise` in the cluster) |
 | consumed | `retailnetwork.order-sourcing.events` | `ORDER_SOURCING_CONSUMER_GROUP` (`customer-ordering-order-sourcing`) |
 | consumed | `retailnetwork.shipping-and-tracking.events` | `SHIPPING_CONSUMER_GROUP` (`customer-ordering-shipping`) |
+| consumed | `retailnetwork.last-mile-delivery.events` | `LAST_MILE_CONSUMER_GROUP` (`customer-ordering-last-mile`) |
 | consumed (`cmd/co-projector`, ADR 0018) | `retailnetwork.customer-ordering.events` (its own topic) | `ANALYTICS_CONSUMER_GROUP` (`customer-ordering-analytics`) |
 | dead letters | `<consumed topic>.dlq` | written by the consumer that gave up on a message |
 | dead letters (analytics) | `retailnetwork.customer-ordering.analytics.dlq` | the projector, poison only; transient failures retry forever |
@@ -207,7 +208,8 @@ helm upgrade --install customer-ordering charts/customer-ordering \
   --set config.deliveryPromiseUrl=http://delivery-promise \
   --set config.deliveryPromiseConsumerGroup=customer-ordering-delivery-promise \
   --set config.orderSourcingConsumerGroup=customer-ordering-order-sourcing \
-  --set config.shippingConsumerGroup=customer-ordering-shipping
+  --set config.shippingConsumerGroup=customer-ordering-shipping \
+  --set config.lastMileConsumerGroup=customer-ordering-last-mile
 ```
 
 | Variable | Chart value |

@@ -29,6 +29,7 @@ type (
 		TimeZone          string    `json:"timeZone"`
 		ShipBy            time.Time `json:"shipBy"`
 		NodeID            string    `json:"nodeId"`
+		Reason            string    `json:"reason"`
 	}
 	promiseKeptData struct {
 		PromiseID string `json:"promiseId"`

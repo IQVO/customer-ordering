@@ -46,7 +46,14 @@ type PromiseRevised struct {
 	TimeZone          string // optional; empty keeps the group's own (ADR 0009)
 	ShipBy            time.Time
 	NodeID            string
+	// Reason is why the window moved; CUSTOMER_REQUESTED is the shopper's own
+	// change and is no delay (ADR 0023).
+	Reason string
 }
+
+// reasonCustomerRequested is delivery-promise's reason of a revision the
+// shopper asked for.
+const reasonCustomerRequested = "CUSTOMER_REQUESTED"
 
 // ApplyPromiseRevised runs UpdateGroupPromise and decides the DELAY_EXPECTED
 // notice of the new window (ADR 0017).
@@ -63,8 +70,8 @@ func (c Consumer) ApplyPromiseRevised(ctx context.Context, m Meta, in PromiseRev
 			if err := o.UpdateGroupPromise(in.PromiseID, in.RevisionNo, in.DeliverByEarliest, in.DeliverByLatest, shipBy, in.NodeID, in.TimeZone); err != nil {
 				return nil, err
 			}
-			if o.Version() == before {
-				return nil, nil // a revision no newer than the stored one is not a new fact
+			if o.Version() == before || in.Reason == reasonCustomerRequested {
+				return nil, nil // not a new fact, or the shopper's own change
 			}
 			n, err := groupOfPromise(o, in.PromiseID)
 			if err != nil {

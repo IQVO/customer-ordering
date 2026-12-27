@@ -1,10 +1,10 @@
 # Default values for customer-ordering. Default component: the api Deployment
-# (cmd/api: REST, the outbox relay and three Kafka consumers in one process).
+# (cmd/api: REST, the outbox relay and four Kafka consumers in one process).
 # Optional components, all off by default: mcp, a2a, frontend and the analytics
 # read side (cmd/co-projector and cmd/co-reports over a separate analytical
 # database, ADR 0018).
 # The chart refuses to render without the mandatory values below (named in the
-# failure): database.*, kafka.brokers, config.deliveryPromiseUrl and the three
+# failure): database.*, kafka.brokers, config.deliveryPromiseUrl and the four
 # config.*ConsumerGroup ids.
 
 replicaCount: 1
@@ -116,7 +116,7 @@ config:
   # Empty = not rendered; the binary defaults to 2. Quoted in the chart so 0
   # is a value, not "unset".
   deliveryPromiseRetries: ""
-  # The three consumers always run, each under a STABLE, service-prefixed group
+  # The four consumers always run, each under a STABLE, service-prefixed group
   # id that comes from here, never from the pod name (a rescheduled pod must
   # resume from its committed offsets). All REQUIRED; the chart refuses an empty
   # one and refuses *_CONSUMER_GROUP in extraEnv. Suggested:
@@ -125,6 +125,11 @@ config:
   deliveryPromiseConsumerGroup: ""     # DELIVERY_PROMISE_CONSUMER_GROUP
   orderSourcingConsumerGroup: ""       # ORDER_SOURCING_CONSUMER_GROUP
   shippingConsumerGroup: ""            # SHIPPING_CONSUMER_GROUP
+  lastMileConsumerGroup: ""            # LAST_MILE_CONSUMER_GROUP (suggested customer-ordering-last-mile)
+  # DELIVERY_CHANGE_POLICY (ADR 0023): off | later-day. Keep it off until
+  # last-mile-delivery, shipping-and-tracking and delivery-promise apply their
+  # part in production.
+  deliveryChangePolicy: "off"
   # OUTBOX_RELAY_INTERVAL: Go duration or plain seconds. Empty = not rendered
   # (the binary defaults to 1s).
   outboxRelayInterval: ""
@@ -174,7 +179,8 @@ consolidation:
 # consumers and /readyz dial Kafka. Produced topic:
 # retailnetwork.customer-ordering.events; consumed:
 # retailnetwork.delivery-promise.events, retailnetwork.order-sourcing.events and
-# retailnetwork.shipping-and-tracking.events (dead letters on <topic>.dlq).
+# retailnetwork.shipping-and-tracking.events and
+# retailnetwork.last-mile-delivery.events (dead letters on <topic>.dlq).
 kafka:
   brokers: ""
 
@@ -224,11 +230,11 @@ readinessProbe:
   periodSeconds: 5
 
 # Room for the binary's sequential graceful shutdown (cmd/api/main.go):
-# SHUTDOWN_DRAIN_DELAY (5s) + HTTP drain (10s) + each of the 3 consumers awaited
-# up to 10s one after the other (30s) + the outbox relay (10s) = 55s worst case.
+# SHUTDOWN_DRAIN_DELAY (5s) + HTTP drain (10s) + each of the 4 consumers awaited
+# up to 10s one after the other (40s) + the outbox relay (10s) = 65s worst case.
 # The chart refuses anything that does not exceed that sum for the configured
 # drain delay (a shorter period SIGKILLs a consumer or the relay mid-drain).
-terminationGracePeriodSeconds: 60
+terminationGracePeriodSeconds: 70
 
 # The optional MCP server (ADR 0005): cmd/mcp, a read-only second deployable
 # over the SAME read use cases the REST adapter serves (get_order,

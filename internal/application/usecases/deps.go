@@ -50,6 +50,12 @@ type Deps struct {
 	// Policies persists the NotificationPolicy document (ADR 0017); nil means
 	// the built-in default (every family NOBODY, version 0) is in force.
 	Policies ports.NotificationPolicyRepository
+	// Changes and LaterDays back the delivery changes of ADR 0023.
+	Changes   ports.DeliveryChangeRepository
+	LaterDays ports.LaterDaysReader
+	// DeliveryChangesEnabled is DELIVERY_CHANGE_POLICY = later-day; false
+	// (the default) refuses every new change.
+	DeliveryChangesEnabled bool
 }
 
 const (

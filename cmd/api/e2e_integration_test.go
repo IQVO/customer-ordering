@@ -191,7 +191,7 @@ func TestTheShippedBinaryIsWiredEndToEnd(t *testing.T) {
 	dp := fakeDeliveryPromise(t)
 	env := map[string]string{
 		"DATABASE_URL": dsn, "KAFKA_BROKERS": strings.Join(brokers, ","), "DELIVERY_PROMISE_URL": dp.URL,
-		"DELIVERY_PROMISE_CONSUMER_GROUP": "co-e2e-promise", "ORDER_SOURCING_CONSUMER_GROUP": "co-e2e-sourcing", "SHIPPING_CONSUMER_GROUP": "co-e2e-shipping",
+		"DELIVERY_PROMISE_CONSUMER_GROUP": "co-e2e-promise", "ORDER_SOURCING_CONSUMER_GROUP": "co-e2e-sourcing", "SHIPPING_CONSUMER_GROUP": "co-e2e-shipping", "LAST_MILE_CONSUMER_GROUP": "co-e2e-lastmile",
 		"OUTBOX_RELAY_INTERVAL": "100ms", "SHUTDOWN_DRAIN_DELAY": "0", "LOG_LEVEL": "warn",
 	}
 	svc := boot(t, env)

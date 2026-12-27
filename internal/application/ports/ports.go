@@ -136,6 +136,27 @@ type NotificationPolicyRepository interface {
 	Save(ctx context.Context, p *notice.Policy) error
 }
 
+// DeliveryChangeRepository stores the delivery changes of order groups (ADR
+// 0023). At most one change of a group is REQUESTED.
+type DeliveryChangeRepository interface {
+	// Get returns the change, or ErrNotFound. Inside a unit of work the row is
+	// locked.
+	Get(ctx context.Context, changeID string) (customerorder.ChangeRecord, error)
+	// ListByOrder returns the changes of the order, oldest request first.
+	ListByOrder(ctx context.Context, orderID customerorder.ID) ([]customerorder.ChangeRecord, error)
+	// Save inserts the change or updates its state, reason and answeredAt. A
+	// second REQUESTED change of a group is
+	// customerorder.ErrDeliveryChangePending.
+	Save(ctx context.Context, c customerorder.ChangeRecord) error
+}
+
+// LaterDaysReader is the read-only synchronous call to delivery-promise of a
+// delivery change (GET /promises/{promiseId}/later-days). An unknown promise
+// offers no day; other failures are the ErrPromise... sentinels.
+type LaterDaysReader interface {
+	LaterDays(ctx context.Context, promiseID string) ([]promising.LaterDay, error)
+}
+
 // Inbox makes consumers idempotent on the CloudEvents id.
 type Inbox interface {
 	// Claim records the event id and reports whether this is the first time

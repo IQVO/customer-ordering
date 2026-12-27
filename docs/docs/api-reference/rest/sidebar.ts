@@ -54,6 +54,18 @@ const sidebar: SidebarsConfig = {
           label: "Request the cancellation of every group that is not yet locked (creates a cancellation request)",
           className: "api-method post",
         },
+        {
+          type: "doc",
+          id: "api-reference/rest/get-delivery-change-options",
+          label: "List what each shipment group's delivery can be changed to",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/request-delivery-change",
+          label: "Request a later delivery day or a hold for one shipment group (creates a delivery change)",
+          className: "api-method post",
+        },
       ],
     },
     {

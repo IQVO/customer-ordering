@@ -36,6 +36,7 @@ GROUPS = {
     "deliveryPromiseConsumerGroup": "customer-ordering-delivery-promise",
     "orderSourcingConsumerGroup": "customer-ordering-order-sourcing",
     "shippingConsumerGroup": "customer-ordering-shipping",
+    "lastMileConsumerGroup": "customer-ordering-last-mile",
 }
 
 
@@ -86,7 +87,7 @@ ENABLE_ALL_COMPONENTS = ENABLE_EVERYTHING + [
 MCP_STRAY = {
     "KAFKA_BROKERS", "OUTBOX_RELAY_INTERVAL", "OUTBOX_MAX_ATTEMPTS",
     "DELIVERY_PROMISE_URL", "DELIVERY_PROMISE_TIMEOUT", "DELIVERY_PROMISE_BUDGET", "DELIVERY_PROMISE_RETRIES",
-    "DELIVERY_PROMISE_CONSUMER_GROUP", "ORDER_SOURCING_CONSUMER_GROUP", "SHIPPING_CONSUMER_GROUP",
+    "DELIVERY_PROMISE_CONSUMER_GROUP", "ORDER_SOURCING_CONSUMER_GROUP", "SHIPPING_CONSUMER_GROUP", "LAST_MILE_CONSUMER_GROUP", "DELIVERY_CHANGE_POLICY",
 }
 # The analytics read side never sees the OLTP database, the consolidation secret,
 # delivery-promise or the OLTP consumers; the reports pod gets no Kafka and no
@@ -100,7 +101,7 @@ MCP_ENV = ("MCP_ADDR", "LOG_LEVEL", "SERVICE_VERSION", "ENVIRONMENT", "DATABASE_
 API_ENV = (
     "HTTP_ADDR", "LOG_LEVEL", "DATABASE_URL", "MIGRATIONS_DATABASE_URL", "KAFKA_BROKERS",
     "DELIVERY_PROMISE_URL", "DELIVERY_PROMISE_TIMEOUT", "DELIVERY_PROMISE_BUDGET", "DELIVERY_PROMISE_RETRIES",
-    "DELIVERY_PROMISE_CONSUMER_GROUP", "ORDER_SOURCING_CONSUMER_GROUP", "SHIPPING_CONSUMER_GROUP",
+    "DELIVERY_PROMISE_CONSUMER_GROUP", "ORDER_SOURCING_CONSUMER_GROUP", "SHIPPING_CONSUMER_GROUP", "LAST_MILE_CONSUMER_GROUP", "DELIVERY_CHANGE_POLICY",
     "OUTBOX_RELAY_INTERVAL", "OUTBOX_MAX_ATTEMPTS", "SHUTDOWN_DRAIN_DELAY", "CONSOLIDATION_KEY_SECRET",
 )
 
@@ -225,7 +226,7 @@ def check_refusals(failures: list[str]) -> None:
         ("a chart-owned variable through extraEnv",
          BASE + ["--set", "extraEnv[0].name=KAFKA_BROKERS", "--set", "extraEnv[0].value=x:9092"], "extraEnv sets KAFKA_BROKERS"),
         ("a grace period under the shutdown bounds", BASE + ["--set", "terminationGracePeriodSeconds=45"], "terminationGracePeriodSeconds"),
-        ("a grace period equal to the shutdown bounds", BASE + ["--set", "terminationGracePeriodSeconds=55"], "must exceed 55"),
+        ("a grace period equal to the shutdown bounds", BASE + ["--set", "terminationGracePeriodSeconds=65"], "must exceed 65"),
         ("an http address on another port than the container's", BASE + ["--set", "config.httpAddr=:9090"], "config.httpAddr"),
     ]
     for key in GROUPS:

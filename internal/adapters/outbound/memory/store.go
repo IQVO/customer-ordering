@@ -50,6 +50,7 @@ type Store struct {
 	compensations *Compensations
 	policies      map[int]notice.Snapshot
 	clock         ports.Clock
+	changes       map[string]customerorder.ChangeRecord
 }
 
 // NewStore returns an empty store. The clock is the authority the
@@ -63,6 +64,7 @@ func NewStore(clock ports.Clock) *Store {
 		links: map[string]readmodel.AssignmentLink{}, packages: map[string]readmodel.Package{}, pkgGroups: map[string][]readmodel.GroupRef{},
 		signals: map[signalKey]readmodel.GroupSignal{}, inbox: map[string]string{}, idempotency: map[string]idempotency.Record{},
 		compensations: &Compensations{}, policies: map[int]notice.Snapshot{}, clock: clock,
+		changes: map[string]customerorder.ChangeRecord{},
 	}
 }
 
@@ -83,6 +85,7 @@ type state struct {
 	inbox     map[string]string
 	outbox    []shared.Event
 	policies  map[int]notice.Snapshot
+	changes   map[string]customerorder.ChangeRecord
 }
 
 func cloneMap[K comparable, V any](m map[K]V) map[K]V {
@@ -98,12 +101,14 @@ func (s *Store) capture() state {
 		orders: cloneMap(s.orders), shoppers: cloneMap(s.shoppers), emails: cloneMap(s.emails), links: cloneMap(s.links),
 		packages: cloneMap(s.packages), pkgGroups: cloneMap(s.pkgGroups), signals: cloneMap(s.signals), inbox: cloneMap(s.inbox),
 		outbox: append([]shared.Event(nil), s.outbox...), policies: cloneMap(s.policies),
+		changes: cloneMap(s.changes),
 	}
 }
 
 func (s *Store) restore(st state) {
 	s.orders, s.shoppers, s.emails, s.links, s.packages, s.pkgGroups, s.signals, s.inbox, s.outbox, s.policies =
 		st.orders, st.shoppers, st.emails, st.links, st.packages, st.pkgGroups, st.signals, st.inbox, st.outbox, st.policies
+	s.changes = st.changes
 }
 
 // txKey marks a ctx that carries the open unit of work of one store.

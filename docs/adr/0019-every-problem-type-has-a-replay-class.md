@@ -77,6 +77,10 @@ behind; the one exception is the `OUTCOME` below.
 | `cancel-after-lock` | RETRYABLE | 409 | every group is locked or beyond (`cancel.go` 41-46), but an event can still cancel a locked group (`ConfirmGroupCancelled`, `cancel.go` 79-95) and the repeat is then a no-op success (`cancel.go` 37-43) |
 | `shopper-exists` | FINAL | 409 | the e-mail is taken (`shoppers.go` 113 and 150); a shopper is never deleted and an e-mail never changes |
 | `too-many-addresses` | FINAL | 422 | 20 saved addresses (`shopper.go` 178-181); saved addresses are only ever added |
+| `delivery-changes-disabled` | RETRYABLE | 409 | `DELIVERY_CHANGE_POLICY` can be turned on (ADR 0023) |
+| `delivery-change-not-eligible` | RETRYABLE | 409 | the state of the group and its packages moves |
+| `delivery-change-pending` | RETRYABLE | 409 | the answer of last-mile-delivery ends it |
+| `delivery-change-day-unavailable` | RETRYABLE | 422 | delivery-promise's days change as waves fill and open |
 | `concurrent-update` | RETRYABLE | 409 | the optimistic-lock guard of an aggregate or of the policy version lost a race (`orders.go` 226 and 247, `shoppers.go` 119 and 152, `policies.go` 80); the retry reads the new version. Also `PlaceOrder` answers it when the derived order id belongs to another shopper (`checkout.go` 205): a retry gets the same refusal, harmlessly |
 | `illegal-transition` | RETRYABLE | 409 | the aggregate's state does not allow the command now; only the event consumers reach it (`commands.go` 24 and 131), no keyed route answers it today, and a state that events move is what the class is for |
 | `validation-failed` | RETRYABLE | 422 | MIXED, J4: most are a field of the request, but "shopper is not registered" and "not a saved address of the shopper" (`checkout.go` 154, 161 and 213) name facts another request can create |

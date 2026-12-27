@@ -14,6 +14,8 @@
 | `DELIVERY_PROMISE_CONSUMER_GROUP` | required | Group of the delivery-promise consumer. |
 | `ORDER_SOURCING_CONSUMER_GROUP` | required | Group of the order-sourcing consumer. |
 | `SHIPPING_CONSUMER_GROUP` | required | Group of the shipping-and-tracking consumer. |
+| `LAST_MILE_CONSUMER_GROUP` | required | Group of the last-mile-delivery consumer (delivery-hold answers, ADR 0023) |
+| `DELIVERY_CHANGE_POLICY` | optional | `off` or `later-day`: delivery changes after checkout (ADR 0023) |
 | `HTTP_ADDR` | `:8080` | Listen address. |
 | `OUTBOX_RELAY_INTERVAL` | `1s` | Relay poll interval (Go duration or seconds). |
 | `OUTBOX_MAX_ATTEMPTS` | `20` | Failures before the relay excludes a row; `0` = unlimited. |
@@ -90,7 +92,8 @@ helm upgrade --install customer-ordering charts/customer-ordering \
   --set config.deliveryPromiseUrl=http://delivery-promise \
   --set config.deliveryPromiseConsumerGroup=customer-ordering-delivery-promise \
   --set config.orderSourcingConsumerGroup=customer-ordering-order-sourcing \
-  --set config.shippingConsumerGroup=customer-ordering-shipping
+  --set config.shippingConsumerGroup=customer-ordering-shipping \
+  --set config.lastMileConsumerGroup=customer-ordering-last-mile
 ```
 
 | Variable | Chart value |

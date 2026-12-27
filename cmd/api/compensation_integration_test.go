@@ -84,7 +84,7 @@ func TestAFailedLaterConfirmCancelsTheConfirmedPromiseOverHTTP(t *testing.T) {
 	srv := dp.serve(t)
 	svc := boot(t, map[string]string{
 		"DATABASE_URL": dsn, "KAFKA_BROKERS": strings.Join(brokers, ","), "DELIVERY_PROMISE_URL": srv.URL,
-		"DELIVERY_PROMISE_CONSUMER_GROUP": "co-comp-promise", "ORDER_SOURCING_CONSUMER_GROUP": "co-comp-sourcing", "SHIPPING_CONSUMER_GROUP": "co-comp-shipping",
+		"DELIVERY_PROMISE_CONSUMER_GROUP": "co-comp-promise", "ORDER_SOURCING_CONSUMER_GROUP": "co-comp-sourcing", "SHIPPING_CONSUMER_GROUP": "co-comp-shipping", "LAST_MILE_CONSUMER_GROUP": "co-comp-lastmile",
 		"OUTBOX_RELAY_INTERVAL": "100ms", "SHUTDOWN_DRAIN_DELAY": "0", "LOG_LEVEL": "warn",
 	})
 	shopper := svc.call(t, "POST", "/shoppers", "shopper-key", `{"email":"ana@example.com"}`)

@@ -33,7 +33,7 @@ func DeliveryPromiseHandlers(c usecases.Consumer) map[string]HandlerFunc {
 		}, func(ctx context.Context, m usecases.Meta, d promiseRevisedData) error {
 			return c.ApplyPromiseRevised(ctx, m, usecases.PromiseRevised{
 				PromiseID: d.PromiseID, OrderID: d.OrderID, RevisionNo: d.RevisionNo, DeliverByEarliest: d.DeliverByEarliest,
-				DeliverByLatest: d.DeliverByLatest, TimeZone: revisedZone(d.TimeZone), ShipBy: d.ShipBy, NodeID: d.NodeID,
+				DeliverByLatest: d.DeliverByLatest, TimeZone: revisedZone(d.TimeZone), ShipBy: d.ShipBy, NodeID: d.NodeID, Reason: d.Reason,
 			})
 		}),
 		TypePromiseKept: handler("PromiseKept", func(d promiseKeptData) error {

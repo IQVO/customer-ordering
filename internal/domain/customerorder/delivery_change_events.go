@@ -2,8 +2,7 @@ package customerorder
 
 import "github.com/claudioed/customer-ordering/internal/domain/shared"
 
-// The delivery-change facts of ADR 0023. They are the producer contract only:
-// nothing raises them yet.
+// The delivery-change facts of ADR 0023 (see delivery_change.go).
 
 // DeliveryChangeKind is what the shopper asked for.
 type DeliveryChangeKind string

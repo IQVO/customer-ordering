@@ -1,6 +1,6 @@
 // Command api is customer-ordering's composition root: it wires env config into
 // adapters, adapters into use cases, and use cases into the HTTP router, the
-// three Kafka consumers (ADR 0003) and the outbox relay, all on real Postgres
+// four Kafka consumers (ADR 0003, 0023) and the outbox relay, all on real Postgres
 // and real Kafka: there is no in-memory mode, no log sink and no consumer that
 // is off.
 //
@@ -12,9 +12,11 @@
 //	KAFKA_BROKERS                    comma-separated brokers (REQUIRED: relay, consumers, /readyz)
 //	DELIVERY_PROMISE_URL             base URL of delivery-promise (REQUIRED: quote, promise, confirm)
 //	DELIVERY_PROMISE_TIMEOUT         per-call timeout (Go duration, default 5s)
-//	DELIVERY_PROMISE_CONSUMER_GROUP  stable group ids of the three consumers (ALL REQUIRED,
+//	DELIVERY_PROMISE_CONSUMER_GROUP  stable group ids of the four consumers (ALL REQUIRED,
 //	ORDER_SOURCING_CONSUMER_GROUP    boot error naming the variable)
 //	SHIPPING_CONSUMER_GROUP
+//	LAST_MILE_CONSUMER_GROUP
+//	DELIVERY_CHANGE_POLICY           off (default) | later-day: delivery changes after checkout (ADR 0023)
 //	OUTBOX_RELAY_INTERVAL            relay poll interval (Go duration or seconds, default 1s)
 //	OUTBOX_MAX_ATTEMPTS              failures before the relay excludes a row (default 20, 0 = unlimited)
 //	COMPENSATION_RETRY_INTERVAL      compensation-cancels worker poll interval (Go duration or seconds, default 5s)
@@ -180,12 +182,14 @@ func buildAdapters(ctx context.Context, rt runtimeEnv, logger *slog.Logger, prom
 
 	outbox := postgres.NewOutboxRepo(pool, outboundkafka.NewEncoder())
 	ad := adapters{pool: pool, outbox: outbox, compensations: postgres.NewCompensationRepo(pool), idempotency: postgres.NewIdempotencyStore(pool)}
+	promises := deliverypromise.New(rt.deliveryPromiseURL, &http.Client{Timeout: rt.deliveryPromiseTimeout},
+		deliverypromise.WithRetries(rt.deliveryPromiseRetries), deliverypromise.WithObserver(promiseObserver))
 	ad.deps = usecases.Deps{
+		Changes: postgres.NewDeliveryChangeRepository(pool), LaterDays: promises, DeliveryChangesEnabled: rt.deliveryChanges,
 		Orders: postgres.NewOrderRepository(pool), Shoppers: postgres.NewShopperRepository(pool), Tracking: postgres.NewTrackingRepository(pool),
 		Policies: postgres.NewPolicyRepository(pool),
 		Inbox:    postgres.NewInbox(pool), Outbox: outbox, UoW: postgres.NewUnitOfWork(pool), Compensations: ad.compensations,
-		Promises: deliverypromise.New(rt.deliveryPromiseURL, &http.Client{Timeout: rt.deliveryPromiseTimeout},
-			deliverypromise.WithRetries(rt.deliveryPromiseRetries), deliverypromise.WithObserver(promiseObserver)),
+		Promises:      promises,
 		PromiseBudget: rt.deliveryPromiseBudget,
 		Clock:         ad.clock, IDs: ad.ids, Log: logger, ConsolidationKeys: keyer,
 	}
@@ -199,8 +203,9 @@ func buildServer(ad adapters, readiness *inboundhttp.Readiness) *inboundhttp.Ser
 		CancelOrder: usecases.CancelOrder{Deps: d}, GetShipTo: usecases.GetShipTo{Deps: d}, RegisterShopper: usecases.RegisterShopper{Deps: d},
 		AddSavedAddress: usecases.AddSavedAddress{Deps: d}, GetShopper: usecases.GetShopper{Deps: d},
 		FindShopperByEmail: usecases.FindShopperByEmail{Deps: d}, ListOrdersByShopper: usecases.ListOrdersByShopper{Deps: d},
-		NotificationPolicies: usecases.NotificationPolicies{Deps: d},
-		IdempotencyStore:     ad.idempotency, Clock: ad.clock, IDs: ad.ids, Readiness: readiness,
+		NotificationPolicies:  usecases.NotificationPolicies{Deps: d},
+		DeliveryChangeOptions: usecases.GetDeliveryChangeOptions{Deps: d}, RequestDeliveryChange: usecases.RequestDeliveryChange{Deps: d},
+		IdempotencyStore: ad.idempotency, Clock: ad.clock, IDs: ad.ids, Readiness: readiness,
 	}
 }
 
@@ -227,6 +232,9 @@ func consumerSpecs() []consumerSpec {
 		}},
 		{"SHIPPING_CONSUMER_GROUP", func(c usecases.Consumer, brokers []string, group string, logger *slog.Logger) *inboundkafka.Consumer {
 			return inboundkafka.NewShippingAndTrackingConsumer(brokers, group, c, logger)
+		}},
+		{"LAST_MILE_CONSUMER_GROUP", func(c usecases.Consumer, brokers []string, group string, logger *slog.Logger) *inboundkafka.Consumer {
+			return inboundkafka.NewLastMileConsumer(brokers, group, c, logger)
 		}},
 	}
 }
