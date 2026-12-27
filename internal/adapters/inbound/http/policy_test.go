@@ -124,3 +124,26 @@ func TestPutNotificationPolicyRequiresTheKey(t *testing.T) {
 		t.Fatalf("put without a key = %d %s", r.Status, r.Body)
 	}
 }
+
+// The DISRUPTION_DELAY row is optional (ADR 0024): rows always answers the
+// seven ADR 0017 families, the eighth is answered apart when published.
+func TestPutNotificationPolicyAcceptsTheOptionalDisruptionRow(t *testing.T) {
+	e := newEnv(t)
+	for i, c := range []struct {
+		body     string
+		optional int
+	}{
+		{policyBody("NOBODY", row("DISRUPTION_DELAY", "MARKETPLACE")), 1},
+		{policyBody("NOBODY"), 0},
+	} {
+		r := e.do("PUT", "/notification-policy", fmt.Sprintf("dis-%d", i), c.body)
+		if r.Status != 200 {
+			t.Fatalf("PUT = %d %s", r.Status, r.Body)
+		}
+		got := e.do("GET", "/notification-policy", "", "").json(t)
+		optional, _ := got["optionalRows"].([]any)
+		if len(got["rows"].([]any)) != 7 || len(optional) != c.optional {
+			t.Fatalf("GET = %v", got)
+		}
+	}
+}

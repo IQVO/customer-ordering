@@ -40,6 +40,14 @@ Feature: The tracking view shows the facts other contexts own and never moves th
     And group 1 is "PROMISED"
     And the order is "PLACED"
 
+  Scenario: A promise put at risk by a disruption decides one shopper notice
+    When delivery-promise reports the promise of group 1 at risk with "PREDICTED_LATE" detected at minute 100
+    Then 0 DISRUPTION_DELAY notices are decided
+    When delivery-promise reports the promise of group 1 at risk with "DISRUPTION" detected at minute 110
+    And delivery-promise reports the promise of group 1 at risk with "DISRUPTION" detected at minute 115
+    Then 1 DISRUPTION_DELAY notice is decided
+    And the tracking view of group 1 shows atRiskReason "DISRUPTION"
+
   Scenario: A package shows its carrier, its newest scan and its exception without moving the order
     Given order-sourcing locks group 1
     And order-sourcing ships group 1 with packages "TRK-1"

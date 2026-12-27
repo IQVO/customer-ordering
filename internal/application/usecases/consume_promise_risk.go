@@ -6,6 +6,7 @@ import (
 
 	"github.com/claudioed/customer-ordering/internal/application/readmodel"
 	"github.com/claudioed/customer-ordering/internal/domain/customerorder"
+	"github.com/claudioed/customer-ordering/internal/domain/notice"
 )
 
 // PromiseAtRisk is the consumed delivery-promise event of the same name.
@@ -27,13 +28,24 @@ type PromiseRiskCleared struct {
 	ClearedAt     time.Time // zero when the producer omitted it: the event time is used
 }
 
+// reasonDisruption is the delivery-promise risk reason of a declared
+// disruption; it alone decides a shopper notice (ADR 0024).
+const reasonDisruption = "DISRUPTION"
+
 // ApplyPromiseAtRisk records the reason in the tracking view, unless the group
 // already holds a newer risk fact (a risk detected before the latest clear is
-// stale and does not come back).
+// stale and does not come back). A group that turns at risk by a disruption also
+// decides the DISRUPTION_DELAY notice (ADR 0024).
 func (c Consumer) ApplyPromiseAtRisk(ctx context.Context, m Meta, in PromiseAtRisk) error {
 	return c.handle(ctx, m, func(ctx context.Context) error {
 		reason := reasonOrDefault(in.Reason)
-		return c.riskFact(ctx, in.OrderID, in.PromiseID, c.factTime(in.DetectedAt, m), reason)
+		at := c.factTime(in.DetectedAt, m)
+		change, err := c.riskFact(ctx, in.OrderID, in.PromiseID, at, reason)
+		if err != nil || !change.startsDisruption(reason) {
+			return err
+		}
+		return c.publishNotices(ctx, c.when(m), notice.FamilyDisruptionDelay, notice.DisruptionFact(reason, at),
+			[]groupTarget{{orderID: in.OrderID, groupNo: change.groupNo}})
 	})
 }
 
@@ -43,7 +55,8 @@ func (c Consumer) ApplyPromiseAtRisk(ctx context.Context, m Meta, in PromiseAtRi
 // the producer carries no per-promise risk version).
 func (c Consumer) ApplyPromiseRiskCleared(ctx context.Context, m Meta, in PromiseRiskCleared) error {
 	return c.handle(ctx, m, func(ctx context.Context) error {
-		return c.riskFact(ctx, in.OrderID, in.PromiseID, c.factTime(in.ClearedAt, m), "")
+		_, err := c.riskFact(ctx, in.OrderID, in.PromiseID, c.factTime(in.ClearedAt, m), "")
+		return err
 	})
 }
 
@@ -55,37 +68,52 @@ func (c Consumer) factTime(t time.Time, m Meta) time.Time {
 	return c.when(m)
 }
 
+// riskChange is the effect of one risk fact on a group.
+type riskChange struct {
+	applied  bool // false: the fact was stale
+	groupNo  int
+	previous string // the at-risk reason before the fact, "" when not at risk
+}
+
+// startsDisruption reports whether the fact turned the group at risk by a
+// disruption: a repeat while it already is one tells the shopper nothing new.
+func (r riskChange) startsDisruption(reason string) bool {
+	return r.applied && reason == reasonDisruption && r.previous != reasonDisruption
+}
+
 // riskFact applies a risk fact (reason, or "" for a clear) observed at `at`
 // when it is not older than the latest risk fact of the group.
-func (c Consumer) riskFact(ctx context.Context, orderID, promiseID string, at time.Time, reason string) error {
+func (c Consumer) riskFact(ctx context.Context, orderID, promiseID string, at time.Time, reason string) (riskChange, error) {
 	o, err := c.Orders.Get(ctx, customerorder.ID(orderID))
 	if err != nil {
-		return err
+		return riskChange{}, err
 	}
 	n, err := groupOfPromise(o, promiseID)
 	if err != nil {
-		return err
+		return riskChange{}, err
 	}
-	latest, err := c.latestRiskAt(ctx, orderID, n)
+	latest, err := c.latestRisk(ctx, orderID, n)
 	if err != nil {
-		return err
+		return riskChange{}, err
 	}
-	if latest.After(at) {
+	if latest.AtRiskAt.After(at) {
 		c.logger().InfoContext(ctx, "stale risk fact ignored", "orderId", sanitizeLog(orderID), "groupNo", n, "cleared", reason == "")
-		return nil
+		return riskChange{}, nil
 	}
-	return c.Tracking.PatchGroupSignal(ctx, readmodel.GroupSignalPatch{OrderID: orderID, GroupNo: n, AtRiskReason: &reason, AtRiskAt: &at})
+	err = c.Tracking.PatchGroupSignal(ctx, readmodel.GroupSignalPatch{OrderID: orderID, GroupNo: n, AtRiskReason: &reason, AtRiskAt: &at})
+	return riskChange{applied: true, groupNo: n, previous: latest.AtRiskReason}, err
 }
 
-func (c Consumer) latestRiskAt(ctx context.Context, orderID string, groupNo int) (time.Time, error) {
+// latestRisk returns the group's signal row, zero when there is none.
+func (c Consumer) latestRisk(ctx context.Context, orderID string, groupNo int) (readmodel.GroupSignal, error) {
 	signals, err := c.Tracking.GroupSignals(ctx, orderID)
 	if err != nil {
-		return time.Time{}, err
+		return readmodel.GroupSignal{}, err
 	}
 	for _, s := range signals {
 		if s.GroupNo == groupNo {
-			return s.AtRiskAt, nil
+			return s, nil
 		}
 	}
-	return time.Time{}, nil
+	return readmodel.GroupSignal{}, nil
 }

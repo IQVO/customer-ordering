@@ -38,13 +38,22 @@ const (
 	FamilyGroupDelivered        Family = "GROUP_DELIVERED"
 	FamilyGroupLost             Family = "GROUP_LOST"
 	FamilyGroupReturned         Family = "GROUP_RETURNED"
+	// FamilyDisruptionDelay is a promise put at risk by a declared disruption
+	// (ADR 0024). Its row is optional in a document.
+	FamilyDisruptionDelay Family = "DISRUPTION_DELAY"
 )
 
 // Families is the closed family set, in catalogue order.
 var Families = []Family{
 	FamilyDelayExpected, FamilyEtaWindowAssigned, FamilyDeliveryPointAdvisory,
 	FamilyGroupShipped, FamilyGroupDelivered, FamilyGroupLost, FamilyGroupReturned,
+	FamilyDisruptionDelay,
 }
+
+// IsOptionalFamily reports whether a document may omit the family's row; an
+// omitted row means NOBODY (ADR 0024). Documents stored before the family
+// existed stay valid.
+func IsOptionalFamily(f Family) bool { return f == FamilyDisruptionDelay }
 
 // IsKnownFamily reports whether f is one of Families.
 func IsKnownFamily(f Family) bool { return slices.Contains(Families, f) }
@@ -75,11 +84,14 @@ type Row struct {
 	Notifier Notifier
 }
 
-// DefaultRows is the built-in document: every family NOBODY (version 0).
+// DefaultRows is the built-in document: every required family NOBODY (version
+// 0). The optional families are omitted, which is NOBODY too (ADR 0024).
 func DefaultRows() []Row {
-	rows := make([]Row, len(Families))
-	for i, f := range Families {
-		rows[i] = Row{Family: f, Notifier: NotifierNobody}
+	rows := make([]Row, 0, len(Families))
+	for _, f := range Families {
+		if !IsOptionalFamily(f) {
+			rows = append(rows, Row{Family: f, Notifier: NotifierNobody})
+		}
 	}
 	return rows
 }
@@ -114,9 +126,6 @@ func toRows(rows []Row) map[Family]Notifier {
 }
 
 func validate(rows []Row) error {
-	if len(rows) != len(Families) {
-		return shared.Invalid("the document needs exactly %d rows, one per family", len(Families))
-	}
 	seen := make(map[Family]bool, len(rows))
 	for _, r := range rows {
 		if !IsKnownFamily(r.Family) {
@@ -128,6 +137,16 @@ func validate(rows []Row) error {
 		seen[r.Family] = true
 		if !IsKnownNotifier(r.Notifier) {
 			return shared.Invalid("family %q: unknown notifier %q", r.Family, r.Notifier)
+		}
+	}
+	return requireEveryFamily(seen)
+}
+
+// requireEveryFamily refuses a document that omits a required family.
+func requireEveryFamily(seen map[Family]bool) error {
+	for _, f := range Families {
+		if !seen[f] && !IsOptionalFamily(f) {
+			return shared.Invalid("the document needs a row for family %q", f)
 		}
 	}
 	return nil
@@ -160,11 +179,14 @@ func Restore(s Snapshot) (*Policy, error) {
 	return &Policy{version: s.Version, rows: toRows(s.Rows), publishedAt: shared.UTC(s.PublishedAt)}, nil
 }
 
-// Snapshot returns the persisted form, rows in catalogue order.
+// Snapshot returns the persisted form: the document's rows in catalogue order.
+// An optional family the document omitted stays omitted (ADR 0024).
 func (p *Policy) Snapshot() Snapshot {
 	rows := make([]Row, 0, len(p.rows))
 	for _, f := range Families {
-		rows = append(rows, Row{Family: f, Notifier: p.rows[f]})
+		if n, ok := p.rows[f]; ok {
+			rows = append(rows, Row{Family: f, Notifier: n})
+		}
 	}
 	return Snapshot{Version: p.version, Rows: rows, PublishedAt: p.publishedAt}
 }
@@ -175,8 +197,9 @@ func (p *Policy) Version() int { return p.version }
 // PublishedAt returns the publish instant (zero for the default).
 func (p *Policy) PublishedAt() time.Time { return p.publishedAt }
 
-// Notifier returns the notifier of the family. An unknown family is NOBODY:
-// the family set is closed, so this is defence, not a decision.
+// Notifier returns the notifier of the family. An omitted optional family is
+// NOBODY (ADR 0024); an unknown family is NOBODY too, as defence (the family
+// set is closed).
 func (p *Policy) Notifier(f Family) Notifier {
 	if n, ok := p.rows[f]; ok {
 		return n
@@ -193,8 +216,12 @@ type Fact struct {
 	// EtaStart and EtaEnd are the day-of window (ETA_WINDOW_ASSIGNED).
 	EtaStart time.Time
 	EtaEnd   time.Time
-	// Reason is the delivery-point advisory reason (DELIVERY_POINT_ADVISORY).
+	// Reason is the delivery-point advisory reason (DELIVERY_POINT_ADVISORY) or
+	// the risk reason (DISRUPTION_DELAY).
 	Reason string
+	// DetectedAt is when the risk was detected (DISRUPTION_DELAY), so a risk
+	// raised again after a clear is a new fact.
+	DetectedAt time.Time
 	// Status is the group status of a terminal family.
 	Status string
 }
@@ -211,6 +238,11 @@ func EtaFact(etaStart, etaEnd time.Time) Fact {
 
 // PointFlagFact is the DELIVERY_POINT_ADVISORY fact.
 func PointFlagFact(reason string) Fact { return Fact{Reason: reason} }
+
+// DisruptionFact is the DISRUPTION_DELAY fact (ADR 0024).
+func DisruptionFact(reason string, detectedAt time.Time) Fact {
+	return Fact{Reason: reason, DetectedAt: shared.UTC(detectedAt)}
+}
 
 // StatusFact is a terminal family's fact: the group status.
 func StatusFact(status string) Fact { return Fact{Status: status} }
@@ -230,6 +262,9 @@ func (f Fact) Digest() string {
 	}
 	if f.Reason != "" {
 		b.WriteString("reason=" + f.Reason)
+	}
+	if !f.DetectedAt.IsZero() {
+		b.WriteString(";detectedAt=" + digestOf(f.DetectedAt))
 	}
 	if f.Status != "" {
 		b.WriteString("status=" + f.Status)

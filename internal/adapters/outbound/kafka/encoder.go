@@ -73,6 +73,7 @@ type noticeFactData struct {
 	EtaEnd          string `json:"etaEnd,omitempty"`
 	Reason          string `json:"reason,omitempty"`
 	Status          string `json:"status,omitempty"`
+	DetectedAt      string `json:"detectedAt,omitempty"`
 }
 
 type shopperNoticeDecidedData struct {
@@ -169,7 +170,7 @@ func payloadFor(ev shared.Event) (any, error) {
 			OrderID: e.OrderID, GroupNo: e.GroupNo, Family: string(e.Family), Notifier: string(e.Notifier),
 			PolicyVersion: e.PolicyVersion, NoticeKey: e.NoticeKey, DecidedAt: ts(e.DecidedAt), Fact: noticeFactData{
 				DeliverByLatest: tsIfSet(e.Fact.DeliverByLatest), EtaStart: tsIfSet(e.Fact.EtaStart), EtaEnd: tsIfSet(e.Fact.EtaEnd),
-				Reason: e.Fact.Reason, Status: e.Fact.Status,
+				Reason: e.Fact.Reason, Status: e.Fact.Status, DetectedAt: tsIfSet(e.Fact.DetectedAt),
 			},
 		}, nil
 	}
