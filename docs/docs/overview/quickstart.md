@@ -81,6 +81,7 @@ export DELIVERY_PROMISE_URL=http://localhost:8000/api/delivery-promise   # Kong 
 export DELIVERY_PROMISE_CONSUMER_GROUP=customer-ordering-dev-delivery-promise
 export ORDER_SOURCING_CONSUMER_GROUP=customer-ordering-dev-order-sourcing
 export SHIPPING_CONSUMER_GROUP=customer-ordering-dev-shipping
+export LAST_MILE_CONSUMER_GROUP=customer-ordering-dev-last-mile
 export HTTP_ADDR=127.0.0.1:18080
 ./customer-ordering
 ```

@@ -124,14 +124,15 @@ makes, confirms and, on a failed checkout, cancels promises there).
 {{- end -}}
 
 {{/*
-All three consumers always run, each under a STABLE group id that must come
+All four consumers always run, each under a STABLE group id that must come
 from values (cmd/api exits at boot without DELIVERY_PROMISE_CONSUMER_GROUP,
-ORDER_SOURCING_CONSUMER_GROUP and SHIPPING_CONSUMER_GROUP). A stable id is what
+ORDER_SOURCING_CONSUMER_GROUP, SHIPPING_CONSUMER_GROUP and
+LAST_MILE_CONSUMER_GROUP). A stable id is what
 lets a rescheduled pod resume from its committed offsets; it is never derived
 from the pod name.
 */}}
 {{- define "customer-ordering.requireConsumerGroups" -}}
-{{- range $c := list (dict "key" "deliveryPromiseConsumerGroup" "env" "DELIVERY_PROMISE_CONSUMER_GROUP") (dict "key" "orderSourcingConsumerGroup" "env" "ORDER_SOURCING_CONSUMER_GROUP") (dict "key" "shippingConsumerGroup" "env" "SHIPPING_CONSUMER_GROUP") -}}
+{{- range $c := list (dict "key" "deliveryPromiseConsumerGroup" "env" "DELIVERY_PROMISE_CONSUMER_GROUP") (dict "key" "orderSourcingConsumerGroup" "env" "ORDER_SOURCING_CONSUMER_GROUP") (dict "key" "shippingConsumerGroup" "env" "SHIPPING_CONSUMER_GROUP") (dict "key" "lastMileConsumerGroup" "env" "LAST_MILE_CONSUMER_GROUP") -}}
 {{- if not (index $.Values.config $c.key) -}}
 {{- fail (printf "config.%s is required (%s): the consumer always runs on real Kafka and cmd/api exits at boot without a group. Use a STABLE, service-prefixed id, never the pod name." $c.key $c.env) -}}
 {{- end -}}
@@ -145,14 +146,14 @@ service has no mode: Postgres and Kafka are the only runtime), no
 the chart renders itself (the same variable is never set twice).
 */}}
 {{- define "customer-ordering.requireCleanExtraEnv" -}}
-{{- $owned := list "HTTP_ADDR" "LOG_LEVEL" "DATABASE_URL" "MIGRATIONS_DATABASE_URL" "CONSOLIDATION_KEY_SECRET" "KAFKA_BROKERS" "DELIVERY_PROMISE_URL" "DELIVERY_PROMISE_TIMEOUT" "DELIVERY_PROMISE_BUDGET" "DELIVERY_PROMISE_RETRIES" "OUTBOX_RELAY_INTERVAL" "OUTBOX_MAX_ATTEMPTS" "SHUTDOWN_DRAIN_DELAY" "ENVIRONMENT" "SERVICE_VERSION" "OTEL_SERVICE_NAME" "OTEL_EXPORTER_OTLP_ENDPOINT" -}}
+{{- $owned := list "HTTP_ADDR" "LOG_LEVEL" "DATABASE_URL" "MIGRATIONS_DATABASE_URL" "CONSOLIDATION_KEY_SECRET" "KAFKA_BROKERS" "DELIVERY_PROMISE_URL" "DELIVERY_PROMISE_TIMEOUT" "DELIVERY_PROMISE_BUDGET" "DELIVERY_PROMISE_RETRIES" "DELIVERY_CHANGE_POLICY" "OUTBOX_RELAY_INTERVAL" "OUTBOX_MAX_ATTEMPTS" "SHUTDOWN_DRAIN_DELAY" "ENVIRONMENT" "SERVICE_VERSION" "OTEL_SERVICE_NAME" "OTEL_EXPORTER_OTLP_ENDPOINT" -}}
 {{- range .Values.extraEnv -}}
 {{- $name := toString .name -}}
 {{- if hasSuffix "_MODE" $name -}}
 {{- fail (printf "extraEnv sets %s: *_MODE variables do not exist here - customer-ordering runs on real Postgres and real Kafka only, with no permissive, off or in-memory mode." $name) -}}
 {{- end -}}
 {{- if hasSuffix "_CONSUMER_GROUP" $name -}}
-{{- fail (printf "extraEnv sets %s: consumer group ids are the stable values config.deliveryPromiseConsumerGroup, config.orderSourcingConsumerGroup and config.shippingConsumerGroup." $name) -}}
+{{- fail (printf "extraEnv sets %s: consumer group ids are the stable values config.deliveryPromiseConsumerGroup, config.orderSourcingConsumerGroup, config.shippingConsumerGroup and config.lastMileConsumerGroup." $name) -}}
 {{- end -}}
 {{- if has $name $owned -}}
 {{- fail (printf "extraEnv sets %s, which the chart renders from its own values: use that value instead." $name) -}}
@@ -184,9 +185,9 @@ drain + 50s can SIGKILL a consumer or the relay mid-drain, stranding an
 uncommitted offset or an in-flight outbox batch.
 */}}
 {{- define "customer-ordering.requireGracePeriod" -}}
-{{- $need := add (int (include "customer-ordering.drainSeconds" .)) 50 -}}
+{{- $need := add (int (include "customer-ordering.drainSeconds" .)) 60 -}}
 {{- if le (int .Values.terminationGracePeriodSeconds) $need -}}
-{{- fail (printf "terminationGracePeriodSeconds is %v - it must exceed %v (SHUTDOWN_DRAIN_DELAY %vs + HTTP 10s + 3 consumers x 10s + relay 10s): a shorter period SIGKILLs the consumers or the relay mid-drain." .Values.terminationGracePeriodSeconds $need (include "customer-ordering.drainSeconds" .)) -}}
+{{- fail (printf "terminationGracePeriodSeconds is %v - it must exceed %v (SHUTDOWN_DRAIN_DELAY %vs + HTTP 10s + 4 consumers x 10s + relay 10s): a shorter period SIGKILLs the consumers or the relay mid-drain." .Values.terminationGracePeriodSeconds $need (include "customer-ordering.drainSeconds" .)) -}}
 {{- end -}}
 {{- end -}}
 

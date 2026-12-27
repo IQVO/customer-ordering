@@ -24,6 +24,7 @@ type Env struct {
 	Tracking    ports.TrackingRepository
 	Policies    ports.NotificationPolicyRepository
 	Inbox       ports.Inbox
+	Changes     ports.DeliveryChangeRepository
 	Outbox      ports.EventOutbox
 	UoW         ports.UnitOfWork
 	Idempotency ports.IdempotencyStore
@@ -55,6 +56,7 @@ func Run(t *testing.T, newEnv func(t *testing.T) Env) {
 		"unitofwork":          testUnitOfWork,
 		"idempotency":         testIdempotency,
 		"compensations":       testCompensationQueue,
+		"delivery-changes":    testDeliveryChanges,
 	}
 	for name, fn := range suites {
 		t.Run(name, func(t *testing.T) { fn(t, newEnv(t)) })

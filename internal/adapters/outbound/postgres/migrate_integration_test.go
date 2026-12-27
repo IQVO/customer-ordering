@@ -38,9 +38,10 @@ func TestMigrationsGoUpDownUp(t *testing.T) {
 	// 0007 adds tracking_package_groups (ADR 0012), 0008 a tier and two columns (ADR 0013),
 	// 0009 three columns on tracking_packages (ADR 0014), 0010 two more (ADR 0015),
 	// 0011 the pickup destination columns on customer_orders and tracking_packages (ADR 0016),
-	// 0012 adds notification_policies (ADR 0017), 0013 a column on group_signals (ADR 0021).
-	if up != 14 {
-		t.Fatalf("after up: %d tables, want 14", up)
+	// 0012 adds notification_policies (ADR 0017), 0013 a column on group_signals (ADR 0021),
+	// 0014 adds delivery_changes (ADR 0023).
+	if up != 15 {
+		t.Fatalf("after up: %d tables, want 15", up)
 	}
 	if !hasTimeZoneColumn(t, url) {
 		t.Fatal("after up: order_groups has no time_zone column")

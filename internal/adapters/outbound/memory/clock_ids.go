@@ -117,6 +117,9 @@ type PromiseGateway struct {
 	// Offers is what QuoteOffers returns; QuoteErr makes it fail.
 	Offers   []promising.Offer
 	QuoteErr error
+	// Days is what LaterDays returns per promise id; DaysErr makes it fail.
+	Days    map[string][]promising.LaterDay
+	DaysErr error
 
 	made      []promising.MakeRequest
 	confirmed []ConfirmCall
@@ -175,6 +178,16 @@ func (g *PromiseGateway) CancelPromise(ctx context.Context, promiseID, orderID s
 	g.CancelCtxErr = ctx.Err()
 	g.cancelled = append(g.cancelled, CancelCall{PromiseID: promiseID, OrderID: orderID, GroupNo: groupNo})
 	return g.CancelErr[promiseID]
+}
+
+// LaterDays implements ports.LaterDaysReader.
+func (g *PromiseGateway) LaterDays(_ context.Context, promiseID string) ([]promising.LaterDay, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.DaysErr != nil {
+		return nil, g.DaysErr
+	}
+	return append([]promising.LaterDay{}, g.Days[promiseID]...), nil
 }
 
 // Cancelled returns the CancelPromise calls in order.

@@ -29,6 +29,8 @@ data:
   DELIVERY_PROMISE_CONSUMER_GROUP: {{ .Values.config.deliveryPromiseConsumerGroup | quote }}
   ORDER_SOURCING_CONSUMER_GROUP: {{ .Values.config.orderSourcingConsumerGroup | quote }}
   SHIPPING_CONSUMER_GROUP: {{ .Values.config.shippingConsumerGroup | quote }}
+  LAST_MILE_CONSUMER_GROUP: {{ .Values.config.lastMileConsumerGroup | quote }}
+  DELIVERY_CHANGE_POLICY: {{ .Values.config.deliveryChangePolicy | quote }}
   {{- if ne (toString .Values.config.outboxRelayInterval) "" }}
   OUTBOX_RELAY_INTERVAL: {{ .Values.config.outboxRelayInterval | quote }}
   {{- end }}

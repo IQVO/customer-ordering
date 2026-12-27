@@ -15,7 +15,7 @@ release=customer-ordering
 # None is ever dialled.
 groups=(deliveryPromiseConsumerGroup:customer-ordering-delivery-promise
   orderSourcingConsumerGroup:customer-ordering-order-sourcing
-  shippingConsumerGroup:customer-ordering-shipping)
+  shippingConsumerGroup:customer-ordering-shipping lastMileConsumerGroup:customer-ordering-last-mile)
 base=(--set database.url=postgres://u@example.invalid:5432/db
   --set kafka.brokers=kafka.example.invalid:9092
   --set config.deliveryPromiseUrl=http://delivery-promise.example.invalid)
@@ -90,7 +90,7 @@ api_vars=($(binary_env))
 (( ${#api_vars[@]} >= 13 )) || fail "found only ${#api_vars[@]} env names in cmd/api; the scan is looking in the wrong place"
 full_deployment="$(helm template "$release" "$chart_dir" "${base[@]}" "${everything[@]}" --show-only templates/deployment.yaml)"
 for var in "${api_vars[@]}" DATABASE_URL MIGRATIONS_DATABASE_URL KAFKA_BROKERS DELIVERY_PROMISE_URL DELIVERY_PROMISE_TIMEOUT DELIVERY_PROMISE_BUDGET DELIVERY_PROMISE_RETRIES \
-  DELIVERY_PROMISE_CONSUMER_GROUP ORDER_SOURCING_CONSUMER_GROUP SHIPPING_CONSUMER_GROUP HTTP_ADDR OUTBOX_RELAY_INTERVAL \
+  DELIVERY_PROMISE_CONSUMER_GROUP ORDER_SOURCING_CONSUMER_GROUP SHIPPING_CONSUMER_GROUP LAST_MILE_CONSUMER_GROUP DELIVERY_CHANGE_POLICY HTTP_ADDR OUTBOX_RELAY_INTERVAL \
   OUTBOX_MAX_ATTEMPTS SHUTDOWN_DRAIN_DELAY LOG_LEVEL; do
   grep -q "name: $var\$" <<<"$full_deployment" || fail "the api Deployment does not render $var, which cmd/api reads"
 done
@@ -114,7 +114,7 @@ env_value() { # env_value <rendered> <NAME>
 grep -q '^  KAFKA_BROKERS: "kafka.example.invalid:9092"' <<<"$configmap" || fail "the ConfigMap does not carry KAFKA_BROKERS"
 grep -q '^  DELIVERY_PROMISE_URL: "http://delivery-promise.example.invalid"' <<<"$configmap" || fail "the ConfigMap does not carry DELIVERY_PROMISE_URL"
 for kv in 'DELIVERY_PROMISE_CONSUMER_GROUP=customer-ordering-delivery-promise' 'ORDER_SOURCING_CONSUMER_GROUP=customer-ordering-order-sourcing' \
-  'SHIPPING_CONSUMER_GROUP=customer-ordering-shipping'; do
+  'SHIPPING_CONSUMER_GROUP=customer-ordering-shipping' 'LAST_MILE_CONSUMER_GROUP=customer-ordering-last-mile'; do
   [[ "$(env_value "$api_deployment" "${kv%%=*}")" == "${kv#*=}" ]] || fail "the api Deployment does not render $kv"
   grep -q "^  ${kv%%=*}: \"${kv#*=}\"" <<<"$configmap" || fail "the ConfigMap does not carry $kv"
 done
@@ -122,7 +122,7 @@ done
 # never derived from the pod name or the release.
 other="$(helm template another-release "$chart_dir" "${base[@]}" --show-only templates/deployment.yaml)"
 for kv in 'DELIVERY_PROMISE_CONSUMER_GROUP=customer-ordering-delivery-promise' 'ORDER_SOURCING_CONSUMER_GROUP=customer-ordering-order-sourcing' \
-  'SHIPPING_CONSUMER_GROUP=customer-ordering-shipping'; do
+  'SHIPPING_CONSUMER_GROUP=customer-ordering-shipping' 'LAST_MILE_CONSUMER_GROUP=customer-ordering-last-mile'; do
   [[ "$(env_value "$other" "${kv%%=*}")" == "${kv#*=}" ]] || fail "${kv%%=*} must not depend on the release name"
 done
 if grep -E 'name: [A-Z_]*CONSUMER_GROUP$' -A3 <<<"$api_deployment" | grep -qE 'fieldRef|metadata.name|HOSTNAME'; then
@@ -174,7 +174,7 @@ grep -q 'image: "ghcr.io/iqvo/customer-ordering:v0.1.0"' <<<"$api_deployment" \
   || fail "an empty image.tag must resolve to v<appVersion>, the tag the release job publishes"
 grace="$(awk '/terminationGracePeriodSeconds:/ {print $2; exit}' <<<"$api_deployment")"
 # SHUTDOWN_DRAIN_DELAY 5s + HTTP 10s + 3 consumers x 10s + relay 10s = 55s.
-(( grace > 55 )) || fail "terminationGracePeriodSeconds is $grace; it must exceed the binary's shutdown bounds (55s)"
+(( grace > 65 )) || fail "terminationGracePeriodSeconds is $grace; it must exceed the binary's shutdown bounds (65s)"
 
 # No *_MODE, EVENT_PUBLISHER or in-memory/permissive wording anywhere in the render.
 render_all="$(helm template "$release" "$chart_dir" "${base[@]}" "${everything[@]}")"
@@ -257,14 +257,14 @@ expect_refusal "a *_MODE through extraEnv (off)" "_MODE" "${base[@]}" --set 'ext
 expect_refusal "a consumer group through extraEnv" "SHIPPING_CONSUMER_GROUP" "${base[@]}" --set 'extraEnv[0].name=SHIPPING_CONSUMER_GROUP' --set 'extraEnv[0].value=x'
 expect_refusal "a chart-owned variable through extraEnv" "DATABASE_URL" "${base[@]}" --set 'extraEnv[0].name=DATABASE_URL' --set 'extraEnv[0].value=x'
 expect_refusal "a grace period under the shutdown bounds" "terminationGracePeriodSeconds" "${base[@]}" --set terminationGracePeriodSeconds=45
-expect_refusal "a grace period equal to the shutdown bounds" "must exceed 55" "${base[@]}" --set terminationGracePeriodSeconds=55
+expect_refusal "a grace period equal to the shutdown bounds" "must exceed 65" "${base[@]}" --set terminationGracePeriodSeconds=65
 expect_refusal "no grace period" "terminationGracePeriodSeconds" "${base[@]}" --set terminationGracePeriodSeconds=0
-helm template "$release" "$chart_dir" "${base[@]}" --set terminationGracePeriodSeconds=56 >/dev/null \
-  || fail "a 56s grace period (just above the 55s bounds) must still render"
+helm template "$release" "$chart_dir" "${base[@]}" --set terminationGracePeriodSeconds=66 >/dev/null \
+  || fail "a 66s grace period (just above the 65s bounds) must still render"
 # A longer drain delay raises the bar by the same amount.
-expect_refusal "a 30s drain delay with the default grace period" "must exceed 80" "${base[@]}" --set config.shutdownDrainDelay=30s
-helm template "$release" "$chart_dir" "${base[@]}" --set config.shutdownDrainDelay=30s --set terminationGracePeriodSeconds=81 >/dev/null \
-  || fail "a 30s drain delay with an 81s grace period must render"
+expect_refusal "a 30s drain delay with the default grace period" "must exceed 90" "${base[@]}" --set config.shutdownDrainDelay=30s
+helm template "$release" "$chart_dir" "${base[@]}" --set config.shutdownDrainDelay=30s --set terminationGracePeriodSeconds=91 >/dev/null \
+  || fail "a 30s drain delay with a 91s grace period must render"
 expect_refusal "a drain delay the chart cannot size" "config.shutdownDrainDelay" "${base[@]}" --set config.shutdownDrainDelay=soon
 expect_refusal "an http address off the container port" "config.httpAddr" "${base[@]}" --set config.httpAddr=:9090
 
@@ -293,7 +293,7 @@ mcp_dep="$(helm template "$release" "$chart_dir" "${base[@]}" --set mcp.enabled=
 grep -q 'app.kubernetes.io/component: mcp' <<<"$mcp_dep" || fail "the mcp Deployment was not rendered with mcp.enabled=true"
 grep -q 'command: \["/app/mcp"\]' <<<"$mcp_dep" || fail "the mcp Deployment must run /app/mcp"
 if grep -q 'configMapRef:' <<<"$mcp_dep"; then fail "mcp-deployment.yaml must not mount the api ConfigMap"; fi
-if grep -Eq 'name: (KAFKA_BROKERS|DELIVERY_PROMISE_[A-Z_]+|ORDER_SOURCING_[A-Z_]+|SHIPPING_[A-Z_]+|OUTBOX_[A-Z_]+|[A-Z]+_CONSUMER_GROUP)$' <<<"$mcp_dep"; then
+if grep -Eq 'name: (KAFKA_BROKERS|DELIVERY_PROMISE_[A-Z_]+|ORDER_SOURCING_[A-Z_]+|SHIPPING_[A-Z_]+|LAST_MILE_[A-Z_]+|OUTBOX_[A-Z_]+|[A-Z]+_CONSUMER_GROUP)$' <<<"$mcp_dep"; then
   fail "the mcp Deployment must not get Kafka/relay/consumer/delivery-promise env (read-only, never dials Kafka)"
 fi
 # shellcheck disable=SC2207
@@ -327,7 +327,7 @@ a2a_dep="$(helm template "$release" "$chart_dir" "${base[@]}" --set a2a.enabled=
 grep -q 'app.kubernetes.io/component: a2a' <<<"$a2a_dep" || fail "the a2a Deployment was not rendered with a2a.enabled=true"
 grep -q 'command: \[\"/app/a2a\"\]' <<<"$a2a_dep" || fail "the a2a Deployment must run /app/a2a"
 if grep -q 'configMapRef:' <<<"$a2a_dep"; then fail "a2a-deployment.yaml must not mount the api ConfigMap"; fi
-if grep -Eq 'name: (KAFKA_BROKERS|EVENT_PUBLISHER|DELIVERY_PROMISE_[A-Z_]+|ORDER_SOURCING_[A-Z_]+|SHIPPING_[A-Z_]+|OUTBOX_[A-Z_]+|[A-Z]+_CONSUMER_GROUP)$' <<<"$a2a_dep"; then
+if grep -Eq 'name: (KAFKA_BROKERS|EVENT_PUBLISHER|DELIVERY_PROMISE_[A-Z_]+|ORDER_SOURCING_[A-Z_]+|SHIPPING_[A-Z_]+|LAST_MILE_[A-Z_]+|OUTBOX_[A-Z_]+|[A-Z]+_CONSUMER_GROUP)$' <<<"$a2a_dep"; then
   fail "the a2a Deployment must not get Kafka/EVENT_PUBLISHER/relay/consumer/delivery-promise env (read-only, never dials Kafka)"
 fi
 # Mandatory variables: every "<VAR> is required" boot error of cmd/a2a (the regex
@@ -395,7 +395,7 @@ grep -q 'app.kubernetes.io/component: analytics-reports' <<<"$reports_dep" || fa
 grep -q 'command: \["/app/co-reports"\]' <<<"$reports_dep" || fail "the reports Deployment must run /app/co-reports"
 for dep in "$projector_dep" "$reports_dep"; do
   if grep -q 'configMapRef:' <<<"$dep"; then fail "the analytics Deployments must not mount the api ConfigMap"; fi
-  if grep -Eq 'name: (DATABASE_URL|MIGRATIONS_DATABASE_URL|CONSOLIDATION_KEY_SECRET|DELIVERY_PROMISE_[A-Z_]+|OUTBOX_[A-Z_]+|(DELIVERY_PROMISE|ORDER_SOURCING|SHIPPING)_CONSUMER_GROUP)$' <<<"$dep"; then
+  if grep -Eq 'name: (DATABASE_URL|MIGRATIONS_DATABASE_URL|CONSOLIDATION_KEY_SECRET|DELIVERY_PROMISE_[A-Z_]+|OUTBOX_[A-Z_]+|(DELIVERY_PROMISE|ORDER_SOURCING|SHIPPING|LAST_MILE)_CONSUMER_GROUP)$' <<<"$dep"; then
     fail "the analytics Deployments must never get the OLTP DSN, the consolidation secret, delivery-promise, relay or OLTP consumer env"
   fi
 done

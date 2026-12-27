@@ -104,6 +104,11 @@ var problemCatalogue = []catalogueEntry{
 	{shopper.ErrShopperExists, problem{http.StatusConflict, "shopper-exists", "A shopper with this e-mail exists"}, replayFinal},
 	// Saved addresses only grow (shopper.go 178-181).
 	{shopper.ErrTooManyAddresses, problem{http.StatusUnprocessableEntity, "too-many-addresses", "A shopper holds at most 20 saved addresses"}, replayFinal},
+	// The delivery-change refusals (ADR 0023): the policy, the group and the offered days all move.
+	{customerorder.ErrDeliveryChangesDisabled, problem{http.StatusConflict, "delivery-changes-disabled", "Delivery changes are not available"}, replayRetryable},
+	{customerorder.ErrDeliveryChangeNotEligible, problem{http.StatusConflict, "delivery-change-not-eligible", "This delivery can no longer be changed"}, replayRetryable},
+	{customerorder.ErrDeliveryChangePending, problem{http.StatusConflict, "delivery-change-pending", "A change of this delivery is waiting for an answer"}, replayRetryable},
+	{customerorder.ErrDeliveryChangeDayUnavailable, problem{http.StatusUnprocessableEntity, "delivery-change-day-unavailable", "That day is not available"}, replayRetryable},
 	{ports.ErrConcurrentUpdate, problem{http.StatusConflict, "concurrent-update", "The resource was modified by another request; retry"}, replayRetryable},
 	{shared.ErrIllegalTransition, problem{http.StatusConflict, "illegal-transition", "The order does not allow this change in its current state"}, replayRetryable},
 	// Mixed: a field of the request, but also "shopper is not registered" and "not a saved address" (checkout.go 154, 161, 213), facts another request can create.

@@ -1,7 +1,7 @@
 # Interactions of customer-ordering (STANDARD.md Part B): every call this
 # context MAKES (technology + operation + business) and every event it consumes.
 #
-# Outbound: four synchronous REST calls to delivery-promise, all made by
+# Outbound: one read of the later days (delivery changes, ADR 0023) and four synchronous REST calls to delivery-promise made by
 # PlaceOrder at checkout (CLAUDE.md: quote, make, confirm and the compensating
 # cancel; ADR 0003 relationships table). No other rest/mcp/a2a call: the MCP
 # server and the A2A agent are read-only (get_order, get_order_tracking,
@@ -161,6 +161,74 @@ interactions:
       criticality: best-effort
       onFailure: outbox-retry
 
+  - id: delivery-change-call-list-later-days
+    technology: rest
+    operation:
+      asset: delivery-promise/openapi
+      id: listLaterDays
+      effect: read
+      rest: { method: GET, path: "/promises/{promiseId}/later-days" }
+    business:
+      capability: ordering.delivery-change
+      process: delivery-change
+      useCase: RequestDeliveryChange
+      triggers:
+        - { kind: api, via: rest, ref: requestDeliveryChange, actor: "human:shopper" }
+      purpose: Read the later days a delivery can move to, for the options and to validate a request (ADR 0023).
+      criticality: blocking
+      onFailure: the request fails with delivery-promise-unavailable and nothing is stored
+
+  - id: delivery-change-publish-requested
+    technology: event.publish
+    operation:
+      asset: customer-ordering/asyncapi
+      id: publishCustomerOrderingEvents
+      effect: write
+      event: { channel: retailnetwork.customer-ordering.events, type: com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeRequested }
+    business:
+      capability: ordering.delivery-change
+      process: delivery-change
+      useCase: RequestDeliveryChange
+      triggers:
+        - { kind: api, via: rest, ref: requestDeliveryChange, actor: "human:shopper" }
+      purpose: Ask last-mile-delivery to hold the group before it reaches the station.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: delivery-change-publish-applied
+    technology: event.publish
+    operation:
+      asset: customer-ordering/asyncapi
+      id: publishCustomerOrderingEvents
+      effect: write
+      event: { channel: retailnetwork.customer-ordering.events, type: com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeApplied }
+    business:
+      capability: ordering.delivery-change
+      process: delivery-change
+      useCase: Consumer
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.deliveryhold.DeliveryHoldAccepted, actor: system }
+      purpose: Tell that the hold was accepted, so delivery-promise can move the window.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: delivery-change-publish-refused
+    technology: event.publish
+    operation:
+      asset: customer-ordering/asyncapi
+      id: publishCustomerOrderingEvents
+      effect: write
+      event: { channel: retailnetwork.customer-ordering.events, type: com.retailnetwork.commerce.customer-ordering.customerorder.DeliveryChangeRefused }
+    business:
+      capability: ordering.delivery-change
+      process: delivery-change
+      useCase: Consumer
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.last-mile-delivery.deliveryhold.DeliveryHoldRefused, actor: system }
+      purpose: Tell that the delivery stays as promised.
+      criticality: best-effort
+      onFailure: outbox-retry
+
 subscriptions:
 
   - id: consume-delivery-promise-receive-delivery-promise-events
@@ -226,3 +294,19 @@ subscriptions:
       process: package-journey-follow-up
       useCases: [Consumer]
       purpose: Keep the packages of the OrderTrackingView current (label, scans, ETA window, delivery-point flag, pickup) and close groups as delivered, lost or returned.
+
+  - id: consume-last-mile-delivery-receive-last-mile-delivery-events
+    operation:
+      asset: last-mile-delivery/asyncapi
+      id: publishLastMileEvents
+      consumerOperation: receiveLastMileDeliveryEvents
+      event:
+        channel: retailnetwork.last-mile-delivery.events
+        types:
+          - com.retailnetwork.logistics.last-mile-delivery.deliveryhold.DeliveryHoldAccepted
+          - com.retailnetwork.logistics.last-mile-delivery.deliveryhold.DeliveryHoldRefused
+    business:
+      capability: ordering.delivery-change
+      process: delivery-change
+      useCases: [Consumer]
+      purpose: Answer the pending delivery change of a group (ADR 0023).

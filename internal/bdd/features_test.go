@@ -70,6 +70,7 @@ func newWorld() *world {
 	w.deps = usecases.Deps{
 		Orders: s.Orders(), Shoppers: s.Shoppers(), Tracking: s.Tracking(), Inbox: s.Inbox(), Outbox: s.Outbox(), UoW: s.UnitOfWork(),
 		Promises: w.gw, Clock: w.clock, IDs: &memory.SequentialIDs{},
+		Changes: s.Changes(), LaterDays: w.gw,
 	}
 	return w
 }
@@ -101,6 +102,7 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	registerRules(sc, w)
 	registerAnalytics(sc, w)
 	registerNoticeTime(sc, w)
+	registerDeliveryChange(sc, w)
 }
 
 func registerSetup(sc *godog.ScenarioContext, w *world) {

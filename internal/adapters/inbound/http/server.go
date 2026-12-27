@@ -35,6 +35,11 @@ type Server struct {
 	// NotificationPolicies backs GET and PUT /notification-policy (ADR 0017).
 	NotificationPolicies usecases.NotificationPolicies
 
+	// DeliveryChangeOptions and RequestDeliveryChange back the delivery-change
+	// routes (ADR 0023).
+	DeliveryChangeOptions usecases.GetDeliveryChangeOptions
+	RequestDeliveryChange usecases.RequestDeliveryChange
+
 	// IdempotencyStore and Clock back the Idempotency-Key middleware of the
 	// POST routes.
 	IdempotencyStore ports.IdempotencyStore
@@ -78,6 +83,8 @@ func NewRouter(s *Server, logger *slog.Logger, serviceName string) http.Handler 
 	r.Get("/orders/{orderId}/tracking", s.handleGetTracking)
 	r.Get("/orders/{orderId}/ship-to", s.handleGetShipTo)
 	r.With(s.idempotent()).Post("/orders/{orderId}/cancellations", s.handleCancelOrder)
+	r.Get("/orders/{orderId}/delivery-change-options", s.handleDeliveryChangeOptions)
+	r.With(s.idempotent()).Post("/orders/{orderId}/delivery-changes", s.handleRequestDeliveryChange)
 	r.Get("/shoppers", s.handleFindShopper)
 	r.With(s.idempotent()).Post("/shoppers", s.handleRegisterShopper)
 	r.Get("/shoppers/{shopperId}", s.handleGetShopper)

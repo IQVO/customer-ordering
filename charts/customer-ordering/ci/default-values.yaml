@@ -11,3 +11,4 @@ config:
   deliveryPromiseConsumerGroup: "customer-ordering-delivery-promise"
   orderSourcingConsumerGroup: "customer-ordering-order-sourcing"
   shippingConsumerGroup: "customer-ordering-shipping"
+  lastMileConsumerGroup: "customer-ordering-last-mile"

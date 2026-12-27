@@ -22,7 +22,7 @@ const (
 )
 
 // Observer is told about every retry the gateway makes, for the
-// delivery_promise_retries_total counter. operation is quote, make or confirm;
+// delivery_promise_retries_total counter. operation is quote, make, confirm or later-days;
 // reason is a short low-cardinality word (timeout, transport, http-503, ...).
 type Observer interface {
 	PromiseRetried(ctx context.Context, operation, reason string)
@@ -109,8 +109,13 @@ func parseRetryAfter(v string, now time.Time) time.Duration {
 // undecodable bodies), when ctx is done, or when the wait would outlive the
 // context deadline.
 func (g *Gateway) postWithRetry(ctx context.Context, operation, path, idempotencyKey string, body, out any) error {
+	return g.withRetry(ctx, operation, func() error { return g.post(ctx, path, idempotencyKey, body, out) })
+}
+
+// withRetry runs call with the bounded retry of ADR 0020.
+func (g *Gateway) withRetry(ctx context.Context, operation string, call func() error) error {
 	for attempt := 0; ; attempt++ {
-		err := g.post(ctx, path, idempotencyKey, body, out)
+		err := call()
 		var ce *callError
 		if err == nil || !errors.As(err, &ce) || !ce.retry || attempt >= g.retry.retries || ctx.Err() != nil {
 			return err

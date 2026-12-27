@@ -33,7 +33,10 @@ func newEnv(t *testing.T) *env { return newEnvLogged(t, slog.New(slog.DiscardHan
 
 // newEnvLogged is newEnv with the router's request logger set (newEnv discards
 // it so the access lines do not flood the test output).
-func newEnvLogged(t *testing.T, logger *slog.Logger) *env {
+func newEnvLogged(t *testing.T, logger *slog.Logger) *env { return newEnvWith(t, logger, false) }
+
+// newEnvWith is newEnvLogged with delivery changes allowed or not.
+func newEnvWith(t *testing.T, logger *slog.Logger, changes bool) *env {
 	t.Helper()
 	s := memory.NewStore(memory.NewClock(t0))
 	gw := memory.NewPromiseGateway()
@@ -41,6 +44,7 @@ func newEnvLogged(t *testing.T, logger *slog.Logger) *env {
 	deps := usecases.Deps{
 		Orders: s.Orders(), Shoppers: s.Shoppers(), Tracking: s.Tracking(), Policies: s.Policies(), Inbox: s.Inbox(), Outbox: s.Outbox(), UoW: s.UnitOfWork(),
 		Promises: gw, Clock: clock, IDs: &memory.SequentialIDs{},
+		Changes: s.Changes(), LaterDays: gw, DeliveryChangesEnabled: changes,
 	}
 	sh, err := shopper.Register(shopper.NewShopper{ID: "shopper-1", Email: "ana@example.com"}, t0)
 	if err != nil {
@@ -59,8 +63,9 @@ func newEnvLogged(t *testing.T, logger *slog.Logger) *env {
 		CancelOrder: usecases.CancelOrder{Deps: deps}, GetShipTo: usecases.GetShipTo{Deps: deps}, RegisterShopper: usecases.RegisterShopper{Deps: deps},
 		AddSavedAddress: usecases.AddSavedAddress{Deps: deps}, GetShopper: usecases.GetShopper{Deps: deps},
 		FindShopperByEmail: usecases.FindShopperByEmail{Deps: deps}, ListOrdersByShopper: usecases.ListOrdersByShopper{Deps: deps},
-		NotificationPolicies: usecases.NotificationPolicies{Deps: deps},
-		IdempotencyStore:     s.Idempotency(), Clock: deps.Clock, IDs: ids.Generator{},
+		NotificationPolicies:  usecases.NotificationPolicies{Deps: deps},
+		DeliveryChangeOptions: usecases.GetDeliveryChangeOptions{Deps: deps}, RequestDeliveryChange: usecases.RequestDeliveryChange{Deps: deps},
+		IdempotencyStore: s.Idempotency(), Clock: deps.Clock, IDs: ids.Generator{},
 	}
 	srv := httptest.NewServer(httpadapter.NewRouter(api, logger, ""))
 	t.Cleanup(srv.Close)

@@ -1,0 +1,70 @@
+---
+id: get-delivery-change-options
+title: "List what each shipment group's delivery can be changed to"
+description: "ADR 0023. A read: it writes nothing. For each group it says whether the delivery can move to a later day and which days delivery-promise offers, with the newest change of the group. With DELIVERY_CHANGE_POLICY off (the default) groups is empty."
+sidebar_label: "List what each shipment group's delivery can be changed to"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "get api-method"
+info_path: docs/api-reference/rest/customer-ordering-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"List what each shipment group's delivery can be changed to"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"get"}
+  path={"/orders/{orderId}/delivery-change-options"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+ADR 0023. A read: it writes nothing. For each group it says whether the delivery can move to a later day and which days delivery-promise offers, with the newest change of the group. With DELIVERY_CHANGE_POLICY off (the default) groups is empty.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./get-delivery-change-options.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./get-delivery-change-options.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./get-delivery-change-options.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

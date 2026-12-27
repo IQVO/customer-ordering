@@ -36,7 +36,7 @@ func TestAConsolidatedChoiceIsStoredShownAndPublished(t *testing.T) {
 	dp := fakeDeliveryPromise(t)
 	svc := boot(t, map[string]string{
 		"DATABASE_URL": dsn, "KAFKA_BROKERS": strings.Join(brokers, ","), "DELIVERY_PROMISE_URL": dp.URL,
-		"DELIVERY_PROMISE_CONSUMER_GROUP": "co-ch-promise", "ORDER_SOURCING_CONSUMER_GROUP": "co-ch-sourcing", "SHIPPING_CONSUMER_GROUP": "co-ch-shipping",
+		"DELIVERY_PROMISE_CONSUMER_GROUP": "co-ch-promise", "ORDER_SOURCING_CONSUMER_GROUP": "co-ch-sourcing", "SHIPPING_CONSUMER_GROUP": "co-ch-shipping", "LAST_MILE_CONSUMER_GROUP": "co-ch-lastmile",
 		"CONSOLIDATION_KEY_SECRET": "integration-test-secret", "OUTBOX_RELAY_INTERVAL": "100ms", "SHUTDOWN_DRAIN_DELAY": "0", "LOG_LEVEL": "warn",
 	})
 	shopper := svc.call(t, "POST", "/shoppers", "shopper-key-ch", `{"email":"ana.choice@example.com"}`)

@@ -22,7 +22,7 @@ func envOf(m map[string]string) func(string) string { return func(k string) stri
 func fullEnv() map[string]string {
 	return map[string]string{
 		"DATABASE_URL": "postgres://x", "KAFKA_BROKERS": "a:9092, b:9092", "DELIVERY_PROMISE_URL": "http://delivery-promise",
-		"DELIVERY_PROMISE_CONSUMER_GROUP": "g1", "ORDER_SOURCING_CONSUMER_GROUP": "g2", "SHIPPING_CONSUMER_GROUP": "g3",
+		"DELIVERY_PROMISE_CONSUMER_GROUP": "g1", "ORDER_SOURCING_CONSUMER_GROUP": "g2", "SHIPPING_CONSUMER_GROUP": "g3", "LAST_MILE_CONSUMER_GROUP": "g4",
 	}
 }
 
@@ -32,7 +32,7 @@ func TestLoadRuntimeAcceptsAFullEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rt.databaseURL != "postgres://x" || len(rt.brokers) != 2 || rt.brokers[1] != "b:9092" || rt.deliveryPromiseURL != "http://delivery-promise" ||
-		rt.groups["ORDER_SOURCING_CONSUMER_GROUP"] != "g2" || len(rt.groups) != 3 || rt.deliveryPromiseTimeout != 5*time.Second {
+		rt.groups["ORDER_SOURCING_CONSUMER_GROUP"] != "g2" || len(rt.groups) != 4 || rt.deliveryPromiseTimeout != 5*time.Second {
 		t.Fatalf("runtime = %+v", rt)
 	}
 }
@@ -89,7 +89,7 @@ func TestLoadRuntimeRefusesABudgetThatTheCallTimeoutAlreadySpends(t *testing.T) 
 }
 
 func TestLoadRuntimeNamesTheMissingVariable(t *testing.T) {
-	for _, name := range []string{"DATABASE_URL", "KAFKA_BROKERS", "DELIVERY_PROMISE_URL", "DELIVERY_PROMISE_CONSUMER_GROUP", "ORDER_SOURCING_CONSUMER_GROUP", "SHIPPING_CONSUMER_GROUP"} {
+	for _, name := range []string{"DATABASE_URL", "KAFKA_BROKERS", "DELIVERY_PROMISE_URL", "DELIVERY_PROMISE_CONSUMER_GROUP", "ORDER_SOURCING_CONSUMER_GROUP", "SHIPPING_CONSUMER_GROUP", "LAST_MILE_CONSUMER_GROUP"} {
 		env := fullEnv()
 		delete(env, name)
 		_, err := loadRuntime(envOf(env))
@@ -279,5 +279,21 @@ func TestConsolidationKeyerWarnsOnceWithoutASecret(t *testing.T) {
 	}
 	if got := keyer.KeyFor("s", "a"); len(got) != 64 {
 		t.Fatalf("key = %q", got)
+	}
+}
+
+func TestLoadRuntimeReadsTheDeliveryChangePolicy(t *testing.T) {
+	for raw, want := range map[string]bool{"": false, "off": false, "later-day": true} {
+		env := fullEnv()
+		env["DELIVERY_CHANGE_POLICY"] = raw
+		rt, err := loadRuntime(envOf(env))
+		if err != nil || rt.deliveryChanges != want {
+			t.Fatalf("policy %q: enabled=%v err=%v, want %v", raw, rt.deliveryChanges, err, want)
+		}
+	}
+	env := fullEnv()
+	env["DELIVERY_CHANGE_POLICY"] = "on"
+	if _, err := loadRuntime(envOf(env)); err == nil || !strings.Contains(err.Error(), "DELIVERY_CHANGE_POLICY") {
+		t.Fatalf("err = %v, want a boot error naming DELIVERY_CHANGE_POLICY", err)
 	}
 }

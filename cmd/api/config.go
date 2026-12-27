@@ -39,6 +39,8 @@ type runtimeEnv struct {
 	groups map[string]string
 	// consolidationSecret keys the consolidation key (ADR 0012); empty = off.
 	consolidationSecret string
+	// deliveryChanges is DELIVERY_CHANGE_POLICY = later-day (ADR 0023).
+	deliveryChanges bool
 }
 
 // loadRuntime validates the environment before anything is opened or bound:
@@ -72,6 +74,13 @@ func loadRuntime(env func(string) string) (runtimeEnv, error) {
 			return runtimeEnv{}, fmt.Errorf("%s is required: the consumer always runs on real Kafka", spec.groupEnv)
 		}
 		rt.groups[spec.groupEnv] = group
+	}
+	switch policy := env("DELIVERY_CHANGE_POLICY"); policy {
+	case "", "off":
+	case "later-day":
+		rt.deliveryChanges = true
+	default:
+		return runtimeEnv{}, fmt.Errorf("DELIVERY_CHANGE_POLICY: %q is not off or later-day", policy)
 	}
 	var err error
 	if rt.consolidationSecret, err = loadConsolidationSecret(env); err != nil {

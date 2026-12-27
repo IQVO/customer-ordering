@@ -49,7 +49,7 @@ func TestEtaWindowShowsOnTheTrackingViewOverKafka(t *testing.T) {
 	dp := fakeDeliveryPromise(t)
 	svc := boot(t, map[string]string{
 		"DATABASE_URL": dsn, "KAFKA_BROKERS": strings.Join(brokers, ","), "DELIVERY_PROMISE_URL": dp.URL,
-		"DELIVERY_PROMISE_CONSUMER_GROUP": "co-eta-promise", "ORDER_SOURCING_CONSUMER_GROUP": "co-eta-sourcing", "SHIPPING_CONSUMER_GROUP": "co-eta-shipping",
+		"DELIVERY_PROMISE_CONSUMER_GROUP": "co-eta-promise", "ORDER_SOURCING_CONSUMER_GROUP": "co-eta-sourcing", "SHIPPING_CONSUMER_GROUP": "co-eta-shipping", "LAST_MILE_CONSUMER_GROUP": "co-eta-lastmile",
 		"OUTBOX_RELAY_INTERVAL": "100ms", "SHUTDOWN_DRAIN_DELAY": "0", "LOG_LEVEL": "warn",
 	})
 	shopper := svc.call(t, "POST", "/shoppers", "shopper-key", `{"email":"ana@example.com"}`)

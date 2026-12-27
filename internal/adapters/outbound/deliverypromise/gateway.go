@@ -209,6 +209,11 @@ func (g *Gateway) CancelPromise(ctx context.Context, promiseID, orderID string, 
 // transport error or a timeout is ports.ErrPromiseUnavailable. The answers
 // worth another attempt come back as a *callError (retry.go).
 func (g *Gateway) post(ctx context.Context, path, idempotencyKey string, body, out any) error {
+	return g.send(ctx, http.MethodPost, path, idempotencyKey, body, out)
+}
+
+// send is post for any method.
+func (g *Gateway) send(ctx context.Context, method, path, idempotencyKey string, body, out any) error {
 	var reader io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -217,7 +222,7 @@ func (g *Gateway) post(ctx context.Context, path, idempotencyKey string, body, o
 		}
 		reader = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.base+path, reader)
+	req, err := http.NewRequestWithContext(ctx, method, g.base+path, reader)
 	if err != nil {
 		return fmt.Errorf("build request to delivery-promise: %w", err)
 	}
